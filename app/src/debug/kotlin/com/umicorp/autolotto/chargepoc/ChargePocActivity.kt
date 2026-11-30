@@ -92,6 +92,7 @@ class ChargePocActivity : Activity() {
             "cookie-login" -> cookieLogin()
             "open" -> driver.load(CHARGE_URL)
             "cycle" -> cycles(intent.getIntExtra("n", 1))
+            "tap-test" -> tapTest(intent.getStringExtra("seq").orEmpty(), intent.getLongExtra("gap", 400))
             "charge" -> chargeOnce(intent)
             else -> log("알 수 없는 cmd=$cmd")
         }
@@ -174,6 +175,15 @@ class ChargePocActivity : Activity() {
 
     private suspend fun tapRect(r: Rect) = ViewOps.tap(web, r.exactCenterX(), r.exactCenterY())
 
+    /**
+     * 숫자 칸 탭. nProtect 는 방금 누른 칸 위에 터치 효과 오버레이를 500ms 띄우고, 그 위에 떨어진 터치는
+     * data-action 이 없어 조용히 버린다(실측: 같은 칸 420ms 간격 재탭 유실). 칸 중심이 칸 자신을 가리킬 때까지 기다린다.
+     */
+    private suspend fun tapDigit(kp: Keypad, slot: Int) {
+        check(driver.waitFor(PageScripts.digitKeyFree(slot), timeoutMs = 3_000, stepMs = 50)) { "숫자 칸 #$slot 이 3초 동안 가려져 있음" }
+        tapRect(kp.digitSlots[slot])
+    }
+
     private suspend fun dots(): Int = driver.eval(PageScripts.DOTS, logResult = false).toInt()
 
     private suspend fun closePopup(): Boolean {
@@ -221,7 +231,7 @@ class ChargePocActivity : Activity() {
                     } else {
                         mapped++
                         val digit = ('0' + (i % 10))
-                        tapRect(kp.digitSlots[map.slotOf.getValue(digit)])
+                        tapDigit(kp, map.slotOf.getValue(digit))
                         delay(300)
                         val afterTap = dots()
                         tapRect(kp.clear)
@@ -242,6 +252,31 @@ class ChargePocActivity : Activity() {
         }
         log("SUMMARY mapped=$mapped/$n tapVerified=$tapOk/$n")
         log("status after ${siteStatusSafe()}")
+    }
+
+    /**
+     * 더미 숫자열(1~5자리, 실제 PIN 아님)을 gap 간격으로 눌러 점 개수가 자릿수와 같은지 본다. 6자리째는 자동 제출이라 막는다.
+     * 같은 칸 연속 입력이 터치 효과 오버레이에 먹히던 문제의 회귀 확인용.
+     */
+    private suspend fun tapTest(seq: String, gap: Long) {
+        check(seq.length in 1..5 && seq.all { it in '0'..'9' }) { "seq 는 1~5자리 숫자만" }
+        val ocr = KeypadOcr()
+        try {
+            val kp = openKeypad()
+            val r = readKeypad(ocr, kp)
+            val map = r.map as? DigitMapResult.Ok ?: error("OCR 불완전: ${r.readings}")
+            for (ch in seq) {
+                val t = System.currentTimeMillis()
+                tapDigit(kp, map.slotOf.getValue(ch))
+                delay((gap - (System.currentTimeMillis() - t)).coerceAtLeast(0))
+            }
+            delay(300)
+            log("tap-test seq=$seq gap=${gap}ms dots=${dots()} expect=${seq.length}")
+        } finally {
+            ocr.close()
+            runCatching { layout().let { tapRect(it.clear) }; delay(300); log("tap-test clear→${dots()}") }
+            log("tap-test closed=${closePopup()}")
+        }
     }
 
     private suspend fun siteStatusSafe() = runCatching { siteStatus() }.getOrElse { "조회 실패: ${it.message}" }
@@ -276,7 +311,7 @@ class ChargePocActivity : Activity() {
         marker.writeText(java.time.ZonedDateTime.now(KST).toString())
         val dialogsBefore = driver.dialogs.size
         for ((k, ch) in pin.withIndex()) {
-            tapRect(kp.digitSlots[map.slotOf.getValue(ch)])
+            tapDigit(kp, map.slotOf.getValue(ch))
             delay(350)
             log("PIN 자리 ${k + 1}/6 입력(******)")
             if (k < pin.lastIndex) {
@@ -294,7 +329,7 @@ class ChargePocActivity : Activity() {
             !driver.currentUrl().contains("result=") && driver.dialogs.size == dialogsBefore) delay(250)
         val result = driver.currentUrl().substringAfter("result=", "").substringBefore('&')
         val messages = driver.dialogs.drop(dialogsBefore)
-        log("charge result=${result.ifEmpty { "-" }} dialogs=$messages")
+        log("charge result=${result.ifEmpty { "-" }} dialogs=$messages dots=${runCatching { dots() }.getOrDefault(-2)}")
         if (result != "OK") error("충전 실패 또는 미확인 — 재시도 금지")
 
         // 안내문: 최대 5분 소요.

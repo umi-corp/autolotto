@@ -35,6 +35,14 @@ object PageScripts {
           return JSON.stringify({innerWidth: innerWidth, keypad: r(k), keys: keys});})()
     """
 
+    /** [KEYPAD_LAYOUT] 순서로 slot 번째 숫자 칸의 중심에서 터치를 받을 요소가 그 칸 자신인가(터치 효과 오버레이가 걷혔나). */
+    fun digitKeyFree(slot: Int) = """(function(){var k=document.querySelector('$KEYPAD');
+        var keys=[...k.querySelectorAll('img.kpd-data')].filter(function(e){return e.getBoundingClientRect().width>0}).sort(function(a,b){
+          var p=a.getBoundingClientRect(), q=b.getBoundingClientRect(); return (p.top-q.top)||(p.left-q.left);})
+          .filter(function(e){return (e.getAttribute('data-action')||'').indexOf('data:')==0});
+        var e=keys[$slot], b=e.getBoundingClientRect();
+        return document.elementFromPoint(b.left+b.width/2, b.top+b.height/2)===e;})()"""
+
     /** 마스킹 칸에 찍힌 점 개수. 팝업이 없으면 -1. */
     const val DOTS = """(function(){var p=document.querySelector('$POPUP'); return p? p.querySelectorAll('.keybox.on').length : -1;})()"""
 
