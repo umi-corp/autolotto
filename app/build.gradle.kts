@@ -43,12 +43,17 @@ android {
             }
             isMinifyEnabled = true
             isShrinkResources = true
+            // 키패드 판독(ML Kit) 네이티브 라이브러리가 ABI마다 6~11MB라 arm 만 넣는다.
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
         }
     }
+
+    // ML Kit 네이티브 라이브러리를 압축해 넣는다(설치 때 풀림).
+    packaging { jniLibs { useLegacyPackaging = true } }
 
     buildFeatures {
         compose = true
@@ -99,6 +104,9 @@ dependencies {
 
     // 문의 게시판 — Custom Tabs (세션 쿠키·Turnstile이 브라우저에서 동작)
     implementation("androidx.browser:browser:1.10.0")
+
+    // 예치금 자동 충전 — 보안 키패드 숫자 판독(번들 모델, 기기 안에서만 판독)
+    implementation("com.google.mlkit:text-recognition:16.0.1")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 

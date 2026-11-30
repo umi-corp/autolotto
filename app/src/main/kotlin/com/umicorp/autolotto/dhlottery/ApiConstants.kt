@@ -7,6 +7,7 @@ package com.umicorp.autolotto.dhlottery
 object ApiConstants {
     const val DEFAULT_BASE = "https://www.dhlottery.co.kr"
     const val DEFAULT_OLOTTO = "https://ol.dhlottery.co.kr"
+    const val DEFAULT_MOBILE = "https://m.dhlottery.co.kr"
 
     // www 경로
     const val LOGIN_PAGE = "/login"
@@ -23,6 +24,11 @@ object ApiConstants {
     const val GAME645 = "/olotto/game/game645.do"
     const val READY_SOCKET = "/olotto/game/egovUserReadySocket.json"
     const val EXEC_BUY = "/olotto/game/execBuy.do"
+    const val SALE_LIMIT_CHECK = "/olotto/game/isSaleLmtAmtChk.do"
+
+    // m 경로 (예치금 충전)
+    const val CHARGE_PAGE = "/mypage/mndpChrg"
+    const val SMART_CHARGE_INFO = "/mypage/selectSmrtChrgInfo.do"
 
     val DEFAULT_HEADERS: Map<String, String> = mapOf(
         "User-Agent" to "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",

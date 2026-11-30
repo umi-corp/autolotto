@@ -52,7 +52,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.umicorp.autolotto.ui.theme.LgAmber
+import com.umicorp.autolotto.ui.theme.LgMutedPillInk
+import com.umicorp.autolotto.ui.theme.LgOnWarnContainer
+import com.umicorp.autolotto.ui.theme.LgOnWarnContainerDark
 import com.umicorp.autolotto.ui.theme.LgTeal
+import com.umicorp.autolotto.ui.theme.LgWarnContainer
+import com.umicorp.autolotto.ui.theme.LgWarnContainerDark
+import com.umicorp.autolotto.ui.theme.LgWarnInk
+import com.umicorp.autolotto.ui.theme.LgWarnInkDark
 import com.umicorp.autolotto.ui.theme.MotionSpecs
 import com.umicorp.autolotto.ui.theme.ctaGradient
 import com.umicorp.autolotto.ui.theme.heroGradient
@@ -339,10 +346,10 @@ fun GlossyIconTile(
     }
 }
 
-/** StatusPill 톤: 확인 대기 / 낙첨 / 당첨. */
-enum class PillTone { Pending, Lose, Win, Neutral }
+/** StatusPill 톤: 확인 대기 / 낙첨 / 당첨 / 중립 / 오류 / 경고. */
+enum class PillTone { Pending, Lose, Win, Neutral, Error, Warning }
 
-/** 상태 토널 필. [tone]에 따라 색을 고른다. 텍스트는 스킴 파생. */
+/** 상태 토널 필. [tone]에 따라 색을 고른다. 텍스트는 스킴 파생(Neutral 라이트 글자·Warning은 대비를 맞춘 고정색). */
 @Composable
 fun StatusPill(
     text: String,
@@ -350,11 +357,14 @@ fun StatusPill(
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val dark = isSystemInDarkTheme()
     val (bg, fg) = when (tone) {
         PillTone.Win -> scheme.secondaryContainer to scheme.onSecondaryContainer
         PillTone.Lose -> scheme.surfaceVariant to scheme.onSurfaceVariant
         PillTone.Pending -> scheme.primaryContainer to scheme.onPrimaryContainer
-        PillTone.Neutral -> scheme.surfaceVariant to scheme.onSurfaceVariant
+        PillTone.Neutral -> scheme.surfaceVariant to if (dark) scheme.onSurfaceVariant else LgMutedPillInk
+        PillTone.Error -> scheme.errorContainer to scheme.onErrorContainer
+        PillTone.Warning -> if (dark) LgWarnContainerDark to LgOnWarnContainerDark else LgWarnContainer to LgOnWarnContainer
     }
     Box(
         modifier = modifier
@@ -370,6 +380,10 @@ fun StatusPill(
         )
     }
 }
+
+/** 경고 글자색(주의 문구). */
+@Composable
+fun warningInk(): Color = if (isSystemInDarkTheme()) LgWarnInkDark else LgWarnInk
 
 /** 볼드 섹션 헤더 (이모지 헤더 대체). 화면이 넘기는 이모지도 그대로 표시. */
 @Composable

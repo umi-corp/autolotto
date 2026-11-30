@@ -17,11 +17,11 @@ import java.util.Locale
 /**
  * 백그라운드 알림 (원본 `SchedulerService.showNotification` 포트).
  *
- * 문구는 전부 하드코딩 한국어 — 백그라운드(Worker)에는 BuildContext/리소스 로케일이 없어서
- * 원본 `scheduler_service.dart`/`balance_alert_service.dart`와 동일하게 한국어로 고정한다(DESIGN §3).
- * 채널은 원본 `autolotto_channel`("AutoLotto 알림", importance HIGH)과 1:1.
+ * 이 파일의 문구는 하드코딩 한국어 — 원본 `scheduler_service.dart`/`balance_alert_service.dart`와 동일(DESIGN §3).
+ * 자동 충전 알림만 저장된 앱 언어로 리소스 문구를 고른다(`ChargeNotifier`, 채널 `auto_charge`).
+ * 기본 채널은 원본 `autolotto_channel`("AutoLotto 알림", importance HIGH)과 1:1.
  *
- * 알림 ID(원본과 동일): 자동구매 성공=1, 결과확인=2, 잔액부족=50, 재등록실패=98, 오류=99.
+ * 알림 ID(원본과 동일): 자동구매 성공=1, 결과확인=2, 잔액부족=50, 자동 충전=60, 재등록실패=98, 오류=99.
  */
 object Notifications {
 
@@ -37,14 +37,25 @@ object Notifications {
     const val TAB_HISTORY = "history"
     const val TAB_SETTINGS = "settings"
 
+    /** 설정 탭으로 가서 충전 기록 시트를 연다(자동 충전 알림). */
+    const val TAB_CHARGE_HISTORY = "charge_history"
+
     /**
      * 알림 표시. 본문이 여러 줄이므로 BigTextStyle로 전체 노출(원본 flutter_local_notifications가
      * 멀티라인 body를 그대로 보여준 동작과 동등).
      *
      * POST_NOTIFICATIONS(API33+) 미허용 시 시스템이 조용히 무시한다 — 권한 요청 UI는 다음 슬라이스(설정/홈).
      */
-    fun show(context: Context, title: String, body: String, id: Int, tab: String? = null) {
-        ensureChannel(context)
+    fun show(
+        context: Context,
+        title: String,
+        body: String,
+        id: Int,
+        tab: String? = null,
+        channelId: String = CHANNEL_ID,
+        channelName: String = CHANNEL_NAME,
+    ) {
+        ensureChannel(context, channelId, channelName)
         // 탭 시 앱 실행(+지정 탭 이동). contentIntent가 없으면 알림을 눌러도 아무 일도 없다(사용자 피드백).
         val contentIntent = PendingIntent.getActivity(
             context,
@@ -55,7 +66,7 @@ object Notifications {
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+        val notification = NotificationCompat.Builder(context, channelId)
             .setContentIntent(contentIntent)
             .setSmallIcon(R.mipmap.ic_launcher) // 원본도 @mipmap/ic_launcher를 알림 아이콘으로 사용
             .setColor(BRAND_TEAL) // 작은 아이콘/앱 이름 액센트에 브랜드 틸 적용
@@ -70,9 +81,10 @@ object Notifications {
         NotificationManagerCompat.from(context).notify(id, notification)
     }
 
-    private fun ensureChannel(context: Context) {
-        val channel = NotificationChannel(CHANNEL_ID, CHANNEL_NAME, NotificationManager.IMPORTANCE_HIGH).apply {
-            description = CHANNEL_DESC
+    /** 이미 있는 채널이면 이름만 갱신된다(언어가 바뀐 뒤 채널 이름도 따라간다). */
+    private fun ensureChannel(context: Context, channelId: String, channelName: String) {
+        val channel = NotificationChannel(channelId, channelName, NotificationManager.IMPORTANCE_HIGH).apply {
+            if (channelId == CHANNEL_ID) description = CHANNEL_DESC
         }
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }

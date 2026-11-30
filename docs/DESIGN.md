@@ -48,7 +48,7 @@ Jetpack Compose + Material 3)** 로 포팅한다. Flutter를 완전히 제거. �
 | 상태/UI | Riverpod + 위젯 | **ViewModel/StateFlow + Compose** |
 | 테마 | useMaterial3 | **MaterialTheme + dynamic color**, Expressive는 컴포넌트/모션으로 |
 | i18n | ARB ko/en/ja | **strings.xml ko/en/ja** |
-| 알림 | flutter_local_notifications | **NotificationManagerCompat**(하드코딩 ko) |
+| 알림 | flutter_local_notifications | **NotificationManagerCompat**(하드코딩 ko, 자동 충전 알림만 앱 언어) |
 
 **버전 결정(2026-06 기준 Maven 확인):** AGP 8.11.1 · Kotlin 2.2.20 · Gradle 8.14 ·
 compileSdk 36 · **minSdk 31**(dynamic color/Expressive 풀, 폴백 0) · targetSdk 36 ·

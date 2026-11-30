@@ -3,10 +3,12 @@ package com.umicorp.autolotto.scheduler
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.umicorp.autolotto.charge.AutoChargeStep
 import com.umicorp.autolotto.data.SecureStore
 import com.umicorp.autolotto.dhlottery.AuthService
 import com.umicorp.autolotto.dhlottery.DhlotterySession
 import com.umicorp.autolotto.dhlottery.PurchaseService
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
@@ -42,6 +44,8 @@ class AutoPurchaseWorker(context: Context, params: WorkerParameters) : Coroutine
         // 1) 실제 자동구매 (원본 _onAutoPurchaseAlarm의 try/catch + 메시지 매핑)
         try {
             executeAutoPurchase()
+        } catch (e: CancellationException) {
+            throw e  // 충전 단계에서 작업이 멈춤: 다음 실행이 남은 시도를 미확인으로 복구하고 알린다
         } catch (e: Exception) {
             val msg = e.message ?: ""
             // [purchase] 실패는 서버가 요청을 이미 처리했을 수 있어 재전송 금지(중복 결제 방지) → 즉시 알림.
@@ -77,6 +81,11 @@ class AutoPurchaseWorker(context: Context, params: WorkerParameters) : Coroutine
             // 같은 회차를 두 번 사거나 기록이 다른 계정으로 어긋나지 않는다.
             step = "read_credentials"
             val result = PurchaseLock.mutex.withLock {
+                // 앞선 실행이 충전 결과를 쓰기 전에 끝났으면 무엇보다 먼저 미확인·정지로 바꾼다(기능을 꺼도).
+                step = "charge_recover"
+                AutoChargeStep.recoverStale(ctx, store)
+
+                step = "read_credentials"
                 val cred = store.getCredentials()
                 val userId = cred.userId
                 val password = cred.password
@@ -115,6 +124,11 @@ class AutoPurchaseWorker(context: Context, params: WorkerParameters) : Coroutine
                 step = "login"
                 auth.login(userId, password)
 
+                // 예치금 자동 충전(실험): 충전이 필요하면 여기서 한 번만 시도한다. false = 이번 회차는 사지 않는다.
+                step = "charge"
+                val cost = (autoGames + manualNumbers.size) * 1000
+                if (!AutoChargeStep.chargeIfNeeded(ctx, store, session, auth, userId, currentRound, cost)) return
+
                 step = "purchase"
                 val purchaseService = PurchaseService(auth, session)
                 val r = try {
@@ -149,6 +163,10 @@ class AutoPurchaseWorker(context: Context, params: WorkerParameters) : Coroutine
                 1,
                 tab = Notifications.TAB_HISTORY,
             )
+        } catch (e: CancellationException) {
+            // 충전 단계의 작업 취소는 구매 실패 알림 없이 그대로 전파한다(AC17). 다른 단계는 기존 처리 그대로.
+            if (step.startsWith("charge")) throw e
+            throw Exception("[$step] ${e.message ?: e}", e)
         } catch (e: Exception) {
             throw Exception("[$step] ${e.message ?: e}", e)  // cause 보존 — 알림 문구 판정에 쓴다
         }
