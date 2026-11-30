@@ -110,7 +110,8 @@ data class ChargeData(
 
     fun changeAmount(amount: Int) = copy(amount = amount)
 
-    fun resume(newPin: String?) = copy(paused = false, pin = newPin ?: pin)
+    /** 꺼진 상태에서는 아무것도 바꾸지 않는다(스위치가 꺼졌는데 비밀번호가 저장되지 않게). */
+    fun resume(newPin: String?) = if (!enabled) this else copy(paused = false, pin = newPin ?: pin)
 
     fun reconsent(version: Int, at: String) = copy(consentVersion = version, consentAt = at)
 
@@ -138,7 +139,7 @@ data class ChargeData(
         return copy(attempt = current.copy(confirmTapped = true))
     }
 
-    /** 진행 중 시도의 결과. 실패·미확인은 사람이 확인할 때까지 정지한다. */
+    /** 진행 중 시도의 결과. 실패·미확인은 사람이 확인할 때까지 정지한다(도중에 꺼졌으면 꺼진 채로 둔다). */
     fun finishAttempt(
         result: ChargeResult,
         reason: ChargeReason?,
@@ -157,7 +158,7 @@ data class ChargeData(
                 }
             },
             attempt = current.copy(state = if (result == ChargeResult.SUCCESS) AttemptState.SUCCESS else AttemptState.STOPPED),
-            paused = paused || stop,
+            paused = enabled && (paused || stop),
         )
     }
 
@@ -191,6 +192,10 @@ data class ChargeData(
         if (paused || attempt?.state == AttemptState.IN_PROGRESS) null else copy(records = emptyList())
 
     private fun prepend(record: ChargeRecord) = (listOf(record) + records).take(MAX_RECORDS)
+
+    override fun toString() =
+        "ChargeData(pin=${if (pin == null) "none" else "***"}, enabled=$enabled, amount=$amount, consentVersion=$consentVersion, " +
+            "paused=$paused, owner=${owner != null}, records=${records.size}, attempt=$attempt)"
 
     /** 화면용 값(비밀번호 제외). */
     fun view() = ChargeView(

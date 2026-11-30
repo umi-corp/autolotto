@@ -18,6 +18,7 @@
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
         android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:supportsRtl="true"
         android:theme="@style/Theme.AutoLotto.Launch">
         <!-- 세로 전용 앱. Android 16 큰 화면(sw600dp+)이 targetSdk 36 앱의 방향 고정을 무시하지 않게 한다(API 37에서 폐지) -->

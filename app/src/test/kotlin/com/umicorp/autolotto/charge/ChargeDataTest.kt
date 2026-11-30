@@ -137,6 +137,31 @@ class ChargeDataTest {
     }
 
     @Test
+    fun `turning off during the result wait leaves the feature off, not paused, with history clearable`() {
+        val off = enabled().beginAttempt(id = 7, at = 5L, round = 1251, date = day, before = 2_000).disable()
+
+        val failed = off.finishAttempt(ChargeResult.FAILED, ChargeReason.R18, after = 2_000, siteMessage = "잔액 부족")
+        val recovered = off.recoverStaleAttempt()
+
+        assertFalse(failed.paused)
+        assertFalse(recovered.paused)
+        assertEquals(ChargeResult.FAILED, failed.records.single().result)
+        assertTrue(failed.view().canClearHistory)
+    }
+
+    @Test
+    fun `resuming does nothing while the feature is off`() {
+        val off = enabled().disable()
+
+        assertEquals(off, off.resume(newPin = "246801"))
+    }
+
+    @Test
+    fun `the text form never shows the pin`() {
+        assertFalse("135790" in enabled().toString())
+    }
+
+    @Test
     fun `turning off mid-attempt drops the in-progress record but the round stays used`() {
         val started = enabled().beginAttempt(id = 7, at = 5L, round = 1251, date = day, before = 2_000)
 

@@ -76,7 +76,7 @@ class ChargeEngine(
         val flags = JSONObject(page.evalString(PageScripts.SITE_FLAGS))
         if (flags.optString("use") != "Y" || flags.optString("maint") == "Y") return EngineOutcome.NotCharged(ChargeReason.R05)
         page.popups().takeIf { it.anyOpen }?.let {
-            return EngineOutcome.NotCharged(ChargeReason.R12, it.alert ?: "")
+            return EngineOutcome.NotCharged(if (it.alert != null) ChargeReason.R12 else ChargeReason.R17, it.alert)
         }
         val available = parseAvailableAmount(page.evalString(PageScripts.AVAILABLE_AMOUNT)) ?: return EngineOutcome.NotCharged(ChargeReason.R17)
         if (available < amount) return EngineOutcome.NotCharged(ChargeReason.R07)
@@ -146,8 +146,7 @@ class ChargeEngine(
                 }
                 if (page.popups().anyOpen) return stopBeforeSubmit(page, keypad, ChargeReason.R16)
                 val last = k == CHARGE_PIN_LENGTH - 1
-                if (last) submitted = true
-                page.tapDigit(keypad, digits.getValue(pin[k]))
+                page.tapDigit(keypad, digits.getValue(pin[k])) { if (last) submitted = true }
                 if (!last) {
                     delay(350)
                     if (page.dots() != k + 1) return stopBeforeSubmit(page, keypad, ChargeReason.R15)
@@ -180,7 +179,8 @@ class ChargeEngine(
             val elapsed = SystemClock.elapsedRealtime() - start
             val popups = runCatching { page.popups() }.getOrNull()
             val submit = runCatching { JSONObject(page.evalString(PageScripts.SUBMIT_STATE)) }.getOrNull()
-            if (elapsed - lastBalanceRead >= balanceInterval(elapsed)) {
+            // 5분이 되는 순간에도 새로 읽어, 마지막 판정이 오래된 잔액으로 미확인이 되지 않게 한다.
+            if (elapsed - lastBalanceRead >= balanceInterval(elapsed) || elapsed >= REFLECT_WAIT_MS) {
                 balance = auth.getBalance() ?: balance
                 lastBalanceRead = elapsed
             }

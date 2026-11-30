@@ -43,6 +43,16 @@ class ChargeRulesTest {
     }
 
     @Test
+    fun `a failure message containing the completion words still fails`() {
+        assertEquals(
+            Verdict.Failed(ChargeReason.R18, "예치금 충전이 완료되지 않았습니다.", 5_000),
+            judgeCharge(5_000, 10_000, seen(balance = 5_000, alert = "예치금 충전이 완료되지 않았습니다.")),
+        )
+        val joined = "예치금 충전이 완료되었습니다. / 처리 중 오류가 발생했습니다."
+        assertEquals(Verdict.Failed(ChargeReason.R18, joined, 5_000), judgeCharge(5_000, 10_000, seen(balance = 5_000, alert = joined)))
+    }
+
+    @Test
     fun `a site failure message is kept verbatim`() {
         assertEquals(
             Verdict.Failed(ChargeReason.R18, "비밀번호가 일치하지 않습니다.", 5_000),
@@ -184,9 +194,14 @@ class ChargeRulesTest {
     }
 
     @Test
-    fun `an outdated consent turns the feature off before charging`() {
-        assertEquals(ChargeGate.Reconsent, gate(on.copy(consentVersion = CHARGE_NOTICE_VERSION - 1)))
-        assertEquals(ChargeGate.Check, gate(on))
+    fun `an outdated consent turns the feature off only when a charge is actually about to run`() {
+        val outdated = on.copy(consentVersion = CHARGE_NOTICE_VERSION - 1)
+
+        assertEquals(ChargeGate.Check, gate(outdated, balance = null))
+        assertEquals(ChargeAction.Skip(ChargeReason.R02), chargeAction(ChargeReason.R02, outdated))
+        assertEquals(ChargeAction.Skip(ChargeReason.R08), chargeAction(ChargeReason.R08, outdated))
+        assertEquals(ChargeAction.TurnOff, chargeAction(null, outdated))
+        assertEquals(ChargeAction.Charge, chargeAction(null, on))
     }
 
     // ---- F7 사전 확인 순서 ----

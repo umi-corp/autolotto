@@ -567,8 +567,9 @@ class AppContainer(context: Context) {
 
     // === 예치금 자동 충전 (SPEC 2026-11-30, 실험) ===
 
-    /** 화면 진입·포그라운드 복귀 때 워커가 바꾼 충전 상태를 다시 읽는다. */
+    /** 화면 진입·포그라운드 복귀 때 워커가 바꾼 충전 상태를 다시 읽는다. 살아 있는 프로세스에 남은 진행 중 시도도 복구한다. */
     suspend fun refreshCharge() = withContext(Dispatchers.IO) {
+        recoverStaleCharge()
         runCatching { _charge.value = store.readCharge().view() }
     }
 

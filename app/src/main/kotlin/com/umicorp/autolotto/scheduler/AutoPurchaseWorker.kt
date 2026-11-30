@@ -8,6 +8,7 @@ import com.umicorp.autolotto.data.SecureStore
 import com.umicorp.autolotto.dhlottery.AuthService
 import com.umicorp.autolotto.dhlottery.DhlotterySession
 import com.umicorp.autolotto.dhlottery.PurchaseService
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
@@ -43,6 +44,8 @@ class AutoPurchaseWorker(context: Context, params: WorkerParameters) : Coroutine
         // 1) 실제 자동구매 (원본 _onAutoPurchaseAlarm의 try/catch + 메시지 매핑)
         try {
             executeAutoPurchase()
+        } catch (e: CancellationException) {
+            throw e  // 충전 단계에서 작업이 멈춤: 다음 실행이 남은 시도를 미확인으로 복구하고 알린다
         } catch (e: Exception) {
             val msg = e.message ?: ""
             // [purchase] 실패는 서버가 요청을 이미 처리했을 수 있어 재전송 금지(중복 결제 방지) → 즉시 알림.
@@ -160,6 +163,10 @@ class AutoPurchaseWorker(context: Context, params: WorkerParameters) : Coroutine
                 1,
                 tab = Notifications.TAB_HISTORY,
             )
+        } catch (e: CancellationException) {
+            // 충전 단계의 작업 취소는 구매 실패 알림 없이 그대로 전파한다(AC17). 다른 단계는 기존 처리 그대로.
+            if (step.startsWith("charge")) throw e
+            throw Exception("[$step] ${e.message ?: e}", e)
         } catch (e: Exception) {
             throw Exception("[$step] ${e.message ?: e}", e)  // cause 보존 — 알림 문구 판정에 쓴다
         }

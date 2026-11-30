@@ -63,7 +63,8 @@ sealed interface Verdict {
 
 const val SUBMIT_GRACE_MS = 5_000L
 const val REFLECT_WAIT_MS = 300_000L
-private const val COMPLETION_TEXT = "충전이 완료"
+/** 사이트 완료 알림 "예치금 충전이 완료되었습니다."(P3). "완료되지 않았습니다" 같은 문구는 완료가 아니다. */
+private const val COMPLETION_TEXT = "충전이 완료되었습니다"
 
 /**
  * 충전 결과 판정(F9). 성공은 다시 읽은 잔액이 정확히 전 + 금액이고 부정 신호가 없을 때뿐이다.
@@ -74,7 +75,7 @@ private const val COMPLETION_TEXT = "충전이 완료"
 fun judgeCharge(before: Int, amount: Int, o: Observation): Verdict = when {
     o.unknownPopup -> Verdict.Failed(ChargeReason.R20, null, o.balance)
     o.delayPopup && !o.confirmTapped -> Verdict.TapDelayConfirm
-    o.alert != null && COMPLETION_TEXT !in o.alert -> Verdict.Failed(ChargeReason.R18, o.alert, o.balance)
+    o.alert != null && !o.alert.split(" / ").all { COMPLETION_TEXT in it } -> Verdict.Failed(ChargeReason.R18, o.alert, o.balance)
     o.balance == before + amount -> Verdict.Success(o.balance)
     o.balance != null && o.balance != before -> Verdict.Failed(ChargeReason.R19, null, o.balance)
     o.elapsedMs >= SUBMIT_GRACE_MS && !o.confirmTapped && o.alert == null && o.submitStarted != true && o.dots in 0..5 ->
@@ -92,9 +93,6 @@ sealed interface ChargeGate {
     /** 이번 회차·오늘 이미 시도함: 기록·알림·구매 없이 끝낸다(첫 시도가 이미 알렸다). */
     data object SilentStop : ChargeGate
 
-    /** 바뀐 고지에 동의하지 않은 채 충전이 필요해짐: 끄고 비밀번호를 지운다(R03·N5). */
-    data object Reconsent : ChargeGate
-
     /** 충전이 필요할 수 있다: 사전 확인으로 간다. */
     data object Check : ChargeGate
 }
@@ -111,9 +109,25 @@ fun chargeGate(data: ChargeData, userId: String, round: Int, today: LocalDate, b
         balance != null && balance >= cost -> ChargeGate.Purchase
         data.paused -> ChargeGate.Purchase
         mine?.date == today -> ChargeGate.SilentStop
-        data.needsReconsent(CHARGE_NOTICE_VERSION) -> ChargeGate.Reconsent
         else -> ChargeGate.Check
     }
+}
+
+sealed interface ChargeAction {
+    /** 시도하지 않는다: 기록·알림을 남긴다. */
+    data class Skip(val reason: ChargeReason) : ChargeAction
+
+    /** 바뀐 고지에 동의하지 않은 채 충전이 필요해짐: 끄고 비밀번호를 지운다(R03·N5). */
+    data object TurnOff : ChargeAction
+
+    data object Charge : ChargeAction
+}
+
+/** 사전 확인 뒤 할 일. 재동의 미비로 끄는 것은 실제로 충전하려는 순간뿐이다(사전 확인이 막으면 그 이유를 남긴다, DESIGN Q7). */
+fun chargeAction(blocker: ChargeReason?, data: ChargeData): ChargeAction = when {
+    blocker != null -> ChargeAction.Skip(blocker)
+    data.needsReconsent(CHARGE_NOTICE_VERSION) -> ChargeAction.TurnOff
+    else -> ChargeAction.Charge
 }
 
 // ---------------------------------------------------------------- 사전 확인 (F7)

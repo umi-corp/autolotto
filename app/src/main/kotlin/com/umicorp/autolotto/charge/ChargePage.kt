@@ -151,9 +151,13 @@ internal class ChargePage private constructor(private val web: WebView) {
         return sprite to rects
     }
 
-    /** 숫자 칸 탭: 터치 효과 오버레이가 걷힐 때까지(최대 3초) 기다린 뒤 누른다. */
-    suspend fun tapDigit(keypad: Keypad, slot: Int) {
+    /**
+     * 숫자 칸 탭: 터치 효과 오버레이가 걷힐 때까지(최대 3초) 기다린 뒤 누른다. [beforeTap] 은 기다림이 끝나고
+     * 실제 터치를 보내기 직전에 불린다(6자리째의 "제출함" 표시를 터치와 붙이려고).
+     */
+    suspend fun tapDigit(keypad: Keypad, slot: Int, beforeTap: () -> Unit = {}) {
         if (!waitFor(PageScripts.digitKeyFree(slot), timeoutMs = 3_000, stepMs = 50)) error("digit_covered")
+        beforeTap()
         tap(keypad.digitSlots[slot])
     }
 

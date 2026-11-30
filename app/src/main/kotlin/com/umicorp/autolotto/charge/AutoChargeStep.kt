@@ -38,17 +38,20 @@ object AutoChargeStep {
         when (chargeGate(data, userId, round, now.toLocalDate(), balance, cost)) {
             ChargeGate.Purchase -> return true
             ChargeGate.SilentStop -> return false
-            ChargeGate.Reconsent -> {
+            ChargeGate.Check -> Unit
+        }
+        when (val action = chargeAction(chargeBlocker(ChargeSite(session), now, round, balance), data)) {
+            is ChargeAction.Skip -> {
+                recordNotCharged(context, store, language, now, round, balance, action.reason, null)
+                return false
+            }
+            ChargeAction.TurnOff -> {
                 val id = now.toInstant().toEpochMilli()
                 store.updateCharge { it.disable().recordNotCharged(id, id, round, balance, ChargeReason.R03) }
                 ChargeNotifier.show(context, language, ChargeNotice.TurnedOff(round))
                 return false
             }
-            ChargeGate.Check -> Unit
-        }
-        chargeBlocker(ChargeSite(session), now, round, balance)?.let { reason ->
-            recordNotCharged(context, store, language, now, round, balance, reason, null)
-            return false
+            ChargeAction.Charge -> Unit
         }
         val before = checkNotNull(balance)
         val outcome = ChargeEngine(context, store, session, auth, userId) { ZonedDateTime.now(LEDGER_ZONE) }.run(round, data.amount, before)

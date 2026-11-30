@@ -91,7 +91,7 @@ internal fun ChargeHistorySheet(
             contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 24.dp),
         ) {
             item { StepTitle(stringResource(R.string.chargeHistory)) }
-            if (charge.paused) item { PausedBanner(onResume) }
+            if (charge.enabled && charge.paused) item { PausedBanner(onResume) }
             if (charge.records.isEmpty()) {
                 item {
                     Column(
