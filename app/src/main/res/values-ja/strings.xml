@@ -351,7 +351,7 @@
     <string name="chargeNotifyCheckBody">%1$sのチャージ結果を確認できませんでした。%2$s K bank口座から出金された可能性があるため、同行福券のチャージ履歴を直接ご確認ください。第%3$d回は購入せず、自動チャージを停止しました。</string>
     <string name="chargeNotifyOffTitle">💳 自動チャージをオフにしました</string>
     <string name="chargeNotifyOffBody">変更された案内に同意していないため、自動チャージをオフにしてチャージ暗証番号を削除しました。第%1$d回は購入しませんでした。引き続き使う場合は設定でオンにしてください。</string>
-    <string name="chargeNotifyExperimentPrefix">[実験] </string>
+    <string name="chargeNotifyExperimentPrefix">"[実験] "</string>
     <string name="chargeReasonR02">預り金の残高を確認できませんでした。</string>
     <string name="chargeReasonR03">変更された案内に同意していないため、自動チャージをオフにしてチャージ暗証番号を削除しました。</string>
     <string name="chargeReasonR04">チャージ可能時間（00:10〜23:55）外です。</string>

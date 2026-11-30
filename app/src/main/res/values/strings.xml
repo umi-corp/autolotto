@@ -359,7 +359,7 @@
     <string name="chargeNotifyCheckBody">%1$s 충전 결과를 확인하지 못했습니다. %2$s 케이뱅크 계좌에서 출금됐을 수 있으니 동행복권 충전 내역을 직접 확인해 주세요. 제 %3$d회는 구매하지 않았고 자동 충전을 멈췄습니다.</string>
     <string name="chargeNotifyOffTitle">💳 예치금 자동 충전 꺼짐</string>
     <string name="chargeNotifyOffBody">바뀐 안내에 동의하지 않아 자동 충전을 끄고 충전 비밀번호를 지웠습니다. 제 %1$d회는 구매하지 않았습니다. 다시 쓰려면 설정에서 켜 주세요.</string>
-    <string name="chargeNotifyExperimentPrefix">[실험] </string>
+    <string name="chargeNotifyExperimentPrefix">"[실험] "</string>
     <string name="chargeReasonR02">예치금 잔액을 확인하지 못했습니다.</string>
     <string name="chargeReasonR03">바뀐 안내에 동의하지 않아 자동 충전을 끄고 충전 비밀번호를 지웠습니다.</string>
     <string name="chargeReasonR04">충전할 수 있는 시간(00:10~23:55)이 아닙니다.</string>

@@ -352,7 +352,7 @@
     <string name="chargeNotifyCheckBody">Couldn\'t confirm the %1$s charge. %2$s Money may have left your K bank account, so check your charges on DHLottery. Draw %3$d was not purchased and auto charge is paused.</string>
     <string name="chargeNotifyOffTitle">💳 Auto charge turned off</string>
     <string name="chargeNotifyOffBody">You didn\'t agree to the updated terms, so auto charge was turned off and your charge PIN deleted. Draw %1$d was not purchased. Turn it on again in Settings to keep using it.</string>
-    <string name="chargeNotifyExperimentPrefix">[Experimental] </string>
+    <string name="chargeNotifyExperimentPrefix">"[Experimental] "</string>
     <string name="chargeReasonR02">Couldn\'t check your deposit balance.</string>
     <string name="chargeReasonR03">You didn\'t agree to the updated terms, so auto charge was turned off and your charge PIN deleted.</string>
     <string name="chargeReasonR04">It\'s outside charge hours (00:10–23:55).</string>
