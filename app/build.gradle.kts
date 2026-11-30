@@ -37,6 +37,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            // 실기기에 깔린 본 앱과 나란히 설치하려고 패키지 이름을 나눈다.
+            applicationIdSuffix = ".chargepoc"
+        }
         release {
             if (keystorePropertiesFile.exists()) {
                 signingConfig = signingConfigs.getByName("release")
