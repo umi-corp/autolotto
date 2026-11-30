@@ -177,11 +177,15 @@ fun SettingsScreen(
     var showTimePicker by remember { mutableStateOf(false) }
     var showThreshold by remember { mutableStateOf(false) }
 
+    val accountChangedNote = stringResource(R.string.chargeSnackAccountChanged)
+    val logoutDone = stringResource(R.string.snackbarLogoutSuccess)
+    val logoutChargeWiped = stringResource(R.string.chargeSnackLogout)
+
     // 로그인 결과 → 스낵바(원본 _login의 try/catch 스낵바). consume 후 Idle 복귀.
     LaunchedEffect(loginState) {
         val msg = when (loginState) {
             is LoginState.Success -> context.getString(R.string.snackbarLoginSuccess) +
-                if ((loginState as LoginState.Success).chargeWiped) "\n" + context.getString(R.string.chargeSnackAccountChanged) else ""
+                if ((loginState as LoginState.Success).chargeWiped) "\n" + accountChangedNote else ""
             LoginState.InvalidCredentials -> "❌ " + context.getString(R.string.errorInvalidCredentials)
             LoginState.Error -> "❌ " + context.getString(R.string.snackbarLoginFailed)
             else -> null
@@ -238,9 +242,7 @@ fun SettingsScreen(
                             if (isLoggedIn) {
                                 scope.launch {
                                     val chargeWiped = vm.logout()
-                                    snackbar.showSnackbar(
-                                        context.getString(if (chargeWiped) R.string.chargeSnackLogout else R.string.snackbarLogoutSuccess),
-                                    )
+                                    snackbar.showSnackbar(if (chargeWiped) logoutChargeWiped else logoutDone)
                                 }
                             } else {
                                 showLogin = true
