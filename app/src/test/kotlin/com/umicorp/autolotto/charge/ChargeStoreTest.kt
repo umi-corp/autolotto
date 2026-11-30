@@ -29,6 +29,7 @@ class ChargeStoreTest {
         open().updateCharge {
             it.enable("135790", 20_000, 1, "2026-12-01T10:00+09:00", "umi")
                 .beginAttempt(id = 9, at = 99L, round = 1251, date = day, before = 3_000)
+                .markDelayConfirm()!!
                 .finishAttempt(ChargeResult.FAILED, ChargeReason.R18, after = 3_000, siteMessage = "잔액 부족 \"케이뱅크\"", siteCode = "result=FAIL")
         }
 
@@ -38,7 +39,7 @@ class ChargeStoreTest {
         assertEquals(20_000, read.amount)
         assertEquals("umi", read.owner)
         assertTrue(read.paused)
-        assertEquals(Attempt(1251, day, AttemptState.STOPPED, 9), read.attempt)
+        assertEquals(Attempt(1251, day, AttemptState.STOPPED, 9, confirmTapped = true), read.attempt)
         val record = read.records.single()
         assertEquals(ChargeRecord(9, 99L, 1251, 20_000, ChargeResult.FAILED, ChargeReason.R18, 3_000, 3_000, "잔액 부족 \"케이뱅크\"", "result=FAIL"), record)
     }

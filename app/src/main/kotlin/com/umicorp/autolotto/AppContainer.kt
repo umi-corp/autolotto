@@ -6,11 +6,9 @@ import android.os.Build
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.umicorp.autolotto.charge.AttemptState
+import com.umicorp.autolotto.charge.AutoChargeStep
 import com.umicorp.autolotto.charge.CHARGE_NOTICE_VERSION
 import com.umicorp.autolotto.charge.ChargeData
-import com.umicorp.autolotto.charge.ChargeNotice
-import com.umicorp.autolotto.charge.ChargeNotifier
 import com.umicorp.autolotto.charge.ChargeSite
 import com.umicorp.autolotto.charge.ChargeView
 import com.umicorp.autolotto.charge.clearChargeWebData
@@ -581,10 +579,7 @@ class AppContainer(context: Context) {
     private fun recoverStaleCharge() {
         if (!PurchaseLock.mutex.tryLock()) return
         try {
-            if (store.readCharge().attempt?.state != AttemptState.IN_PROGRESS) return
-            val recovered = store.updateCharge { it.recoverStaleAttempt() }
-            val record = recovered.records.firstOrNull { it.id == recovered.attempt?.recordId } ?: return
-            ChargeNotifier.show(appContext, store.getLanguage(), ChargeNotice.Unconfirmed(record.round, record))
+            AutoChargeStep.recoverStale(appContext, store)
         } catch (_: Exception) {
             // 저장소 일시 오류 — 다음 실행(워커·앱 시작)이 다시 복구한다.
         } finally {

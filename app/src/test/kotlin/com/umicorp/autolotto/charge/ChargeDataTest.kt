@@ -99,6 +99,19 @@ class ChargeDataTest {
     }
 
     @Test
+    fun `the delay confirmation is recorded before the tap and can only be recorded once`() {
+        val started = enabled().beginAttempt(id = 7, at = 5L, round = 1251, date = day, before = 2_000)
+
+        val marked = started.markDelayConfirm()!!
+
+        assertTrue(marked.attempt!!.confirmTapped)
+        assertNull(marked.markDelayConfirm())
+        assertNull(enabled().markDelayConfirm())
+        assertNull(marked.recoverStaleAttempt().markDelayConfirm())
+        assertEquals(ChargeReason.R24, marked.recoverStaleAttempt().records.single().reason)
+    }
+
+    @Test
     fun `a leftover in-progress attempt is recovered as unconfirmed and pauses`() {
         val crashed = enabled().beginAttempt(id = 7, at = 5L, round = 1251, date = day, before = 2_000)
 

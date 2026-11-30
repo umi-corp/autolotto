@@ -380,7 +380,7 @@
     <string name="chargeReasonR19">충전 뒤 잔액이 예상과 다릅니다(충전 전 %1$s → 충전 후 %2$s).</string>
     <string name="chargeReasonR20">충전 중에 예상하지 못한 창이 떴습니다.</string>
     <string name="chargeReasonR21">비밀번호를 입력했지만 충전이 진행되지 않았습니다.</string>
-    <string name="chargeReasonR22">동행복권이 처리 지연을 알렸습니다.</string>
+    <string name="chargeReasonR22">처리 지연 뒤 확인을 요청했지만 결과를 받지 못했습니다.</string>
     <string name="chargeReasonR23">5분을 기다려도 예치금이 늘지 않았습니다.</string>
     <string name="chargeReasonR24">충전 도중 앱이 멈춰 결과를 확인하지 못했습니다.</string>
 </resources>

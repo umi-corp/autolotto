@@ -3,6 +3,7 @@ package com.umicorp.autolotto.scheduler
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.umicorp.autolotto.charge.AutoChargeStep
 import com.umicorp.autolotto.data.SecureStore
 import com.umicorp.autolotto.dhlottery.AuthService
 import com.umicorp.autolotto.dhlottery.DhlotterySession
@@ -77,6 +78,11 @@ class AutoPurchaseWorker(context: Context, params: WorkerParameters) : Coroutine
             // 같은 회차를 두 번 사거나 기록이 다른 계정으로 어긋나지 않는다.
             step = "read_credentials"
             val result = PurchaseLock.mutex.withLock {
+                // 앞선 실행이 충전 결과를 쓰기 전에 끝났으면 무엇보다 먼저 미확인·정지로 바꾼다(기능을 꺼도).
+                step = "charge_recover"
+                AutoChargeStep.recoverStale(ctx, store)
+
+                step = "read_credentials"
                 val cred = store.getCredentials()
                 val userId = cred.userId
                 val password = cred.password
@@ -114,6 +120,11 @@ class AutoPurchaseWorker(context: Context, params: WorkerParameters) : Coroutine
 
                 step = "login"
                 auth.login(userId, password)
+
+                // 예치금 자동 충전(실험): 충전이 필요하면 여기서 한 번만 시도한다. false = 이번 회차는 사지 않는다.
+                step = "charge"
+                val cost = (autoGames + manualNumbers.size) * 1000
+                if (!AutoChargeStep.chargeIfNeeded(ctx, store, session, auth, userId, currentRound, cost)) return
 
                 step = "purchase"
                 val purchaseService = PurchaseService(auth, session)

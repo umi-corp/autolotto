@@ -100,6 +100,9 @@ dependencies {
     // 문의 게시판 — Custom Tabs (세션 쿠키·Turnstile이 브라우저에서 동작)
     implementation("androidx.browser:browser:1.10.0")
 
+    // 예치금 자동 충전 — 보안 키패드 숫자 판독(번들 모델, 기기 안에서만 판독)
+    implementation("com.google.mlkit:text-recognition:16.0.1")
+
     debugImplementation("androidx.compose.ui:ui-tooling")
 
     testImplementation("junit:junit:4.13.2")

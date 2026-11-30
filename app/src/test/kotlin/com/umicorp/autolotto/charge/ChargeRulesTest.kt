@@ -23,7 +23,8 @@ class ChargeRulesTest {
         submitStarted: Boolean? = true,
         dots: Int = -1,
         elapsedMs: Long = 1_000,
-    ) = Observation(balance, alert, delayPopup, unknownPopup, submitStarted, dots, elapsedMs)
+        confirmTapped: Boolean = false,
+    ) = Observation(balance, alert, delayPopup, unknownPopup, submitStarted, dots, elapsedMs, confirmTapped)
 
     @Test
     fun `only an exact balance increase is a success`() {
@@ -50,8 +51,30 @@ class ChargeRulesTest {
     }
 
     @Test
-    fun `the delay popup is unconfirmed even if nothing else is known`() {
-        assertEquals(Verdict.Unconfirmed(ChargeReason.R22, null), judgeCharge(5_000, 10_000, seen(delayPopup = true)))
+    fun `the delay popup asks for the confirmation tap only once`() {
+        assertEquals(Verdict.TapDelayConfirm, judgeCharge(5_000, 10_000, seen(balance = 5_000, delayPopup = true)))
+        assertEquals(Verdict.Wait, judgeCharge(5_000, 10_000, seen(balance = 5_000, delayPopup = true, confirmTapped = true)))
+    }
+
+    @Test
+    fun `after the confirmation tap the balance or a site message decides`() {
+        assertEquals(Verdict.Success(15_000), judgeCharge(5_000, 10_000, seen(balance = 15_000, delayPopup = true, confirmTapped = true)))
+        assertEquals(
+            Verdict.Failed(ChargeReason.R18, "간편충전 처리 중 오류", 5_000),
+            judgeCharge(5_000, 10_000, seen(balance = 5_000, alert = "간편충전 처리 중 오류", confirmTapped = true)),
+        )
+    }
+
+    @Test
+    fun `unconfirmed after five minutes says R22 if the confirmation was tapped and R23 otherwise`() {
+        assertEquals(
+            Verdict.Unconfirmed(ChargeReason.R22, 5_000),
+            judgeCharge(5_000, 10_000, seen(balance = 5_000, delayPopup = true, confirmTapped = true, elapsedMs = 300_000)),
+        )
+        assertEquals(
+            Verdict.Unconfirmed(ChargeReason.R23, 5_000),
+            judgeCharge(5_000, 10_000, seen(balance = 5_000, elapsedMs = 300_000)),
+        )
     }
 
     @Test

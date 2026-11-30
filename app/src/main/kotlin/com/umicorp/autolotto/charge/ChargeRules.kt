@@ -36,7 +36,10 @@ fun chooseDigitMap(sprite: List<String>?, view: List<String>?): DigitChoice {
 
 // ---------------------------------------------------------------- 성공 판정
 
-/** 6자리째 뒤 한 번 살핀 사이트 상태. [dots] -1 = 키패드 팝업 없음, [submitStarted] null = 감시 스크립트 없음. */
+/**
+ * 6자리째 뒤 한 번 살핀 사이트 상태. [dots] -1 = 키패드 팝업 없음, [submitStarted] null = 감시 스크립트 없음,
+ * [confirmTapped] = 이번 시도에서 처리 지연 팝업의 확인 요청을 이미 눌렀다.
+ */
 data class Observation(
     val balance: Int?,
     val alert: String?,
@@ -45,12 +48,16 @@ data class Observation(
     val submitStarted: Boolean?,
     val dots: Int,
     val elapsedMs: Long,
+    val confirmTapped: Boolean,
 )
 
 sealed interface Verdict {
     data class Success(val after: Int) : Verdict
     data class Failed(val reason: ChargeReason, val siteMessage: String?, val after: Int?) : Verdict
     data class Unconfirmed(val reason: ChargeReason, val after: Int?) : Verdict
+
+    /** 처리 지연 팝업: 확인 요청을 한 번 누르고(누르기 전에 기록) 계속 살핀다. */
+    data object TapDelayConfirm : Verdict
     data object Wait : Verdict
 }
 
@@ -60,17 +67,19 @@ private const val COMPLETION_TEXT = "충전이 완료"
 
 /**
  * 충전 결과 판정(F9). 성공은 다시 읽은 잔액이 정확히 전 + 금액이고 부정 신호가 없을 때뿐이다.
- * 사이트 완료 문구는 보조 증거일 뿐이고(P3: URL 파라미터만으로도 같은 문구가 나온다), 지연 팝업은 미확인(D5 기본값).
+ * 사이트 완료 문구는 보조 증거일 뿐이다(P3: URL 파라미터만으로도 같은 문구가 나온다).
+ * 처리 지연 팝업은 확인 요청을 한 번 누른 뒤 잔액·사이트 메시지로 판정하고, 5분 안에 둘 다 없으면 미확인 R22(D5).
+ * 지연 팝업 없이 5분을 기다려도 잔액이 그대로면 미확인 R23.
  */
 fun judgeCharge(before: Int, amount: Int, o: Observation): Verdict = when {
     o.unknownPopup -> Verdict.Failed(ChargeReason.R20, null, o.balance)
-    o.delayPopup -> Verdict.Unconfirmed(ChargeReason.R22, o.balance)
+    o.delayPopup && !o.confirmTapped -> Verdict.TapDelayConfirm
     o.alert != null && COMPLETION_TEXT !in o.alert -> Verdict.Failed(ChargeReason.R18, o.alert, o.balance)
     o.balance == before + amount -> Verdict.Success(o.balance)
     o.balance != null && o.balance != before -> Verdict.Failed(ChargeReason.R19, null, o.balance)
     o.elapsedMs >= SUBMIT_GRACE_MS && o.alert == null && o.submitStarted != true && o.dots in 0..5 ->
         Verdict.Failed(ChargeReason.R21, null, o.balance)
-    o.elapsedMs >= REFLECT_WAIT_MS -> Verdict.Unconfirmed(ChargeReason.R23, o.balance)
+    o.elapsedMs >= REFLECT_WAIT_MS -> Verdict.Unconfirmed(if (o.confirmTapped) ChargeReason.R22 else ChargeReason.R23, o.balance)
     else -> Verdict.Wait
 }
 

@@ -23,7 +23,8 @@ enum class ChargeReason {
 /** 회차·하루 시도 몫과 종료 복구 표식. 표시용 기록과 따로 둬서 기록을 지워도 몫이 남는다. */
 enum class AttemptState { IN_PROGRESS, SUCCESS, STOPPED }
 
-data class Attempt(val round: Int, val date: LocalDate, val state: AttemptState, val recordId: Long)
+/** [confirmTapped] = 처리 지연 팝업의 '간편충전 확인 요청'을 눌렀다(누르기 전에 기록, 두 번 누르지 않는다 — D5). */
+data class Attempt(val round: Int, val date: LocalDate, val state: AttemptState, val recordId: Long, val confirmTapped: Boolean = false)
 
 data class ChargeRecord(
     val id: Long,
@@ -84,10 +85,19 @@ data class ChargeData(
     fun attemptedOn(date: LocalDate) = attempt?.date == date
 
     /** 첫 숫자를 누르기 전 표식(W1). 이 commit 뒤로는 이번 회차·오늘의 몫을 쓴 것이다. */
-    fun beginAttempt(id: Long, at: Long, round: Int, date: LocalDate, before: Int) = copy(
+    fun beginAttempt(id: Long, at: Long, round: Int, date: LocalDate, before: Int, amount: Int = this.amount) = copy(
         records = prepend(ChargeRecord(id, at, round, amount, ChargeResult.IN_PROGRESS, null, before, null)),
         attempt = Attempt(round, date, AttemptState.IN_PROGRESS, id),
     )
+
+    /**
+     * 처리 지연 팝업의 확인 요청을 누르기 직전 기록. 충전을 완료시킬 수 있는 쓰기 동작이라 시도 안에서 한 번뿐이다.
+     * 진행 중이 아니거나 이미 눌렀으면 null(누르지 않는다).
+     */
+    fun markDelayConfirm(): ChargeData? {
+        val current = attempt?.takeIf { it.state == AttemptState.IN_PROGRESS && !it.confirmTapped } ?: return null
+        return copy(attempt = current.copy(confirmTapped = true))
+    }
 
     /** 진행 중 시도의 결과(W2). 실패·미확인은 사람이 확인할 때까지 정지한다. */
     fun finishAttempt(

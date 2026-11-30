@@ -373,7 +373,7 @@
     <string name="chargeReasonR19">The balance after the charge wasn\'t what was expected (%1$s → %2$s).</string>
     <string name="chargeReasonR20">An unexpected dialog appeared during the charge.</string>
     <string name="chargeReasonR21">The PIN was entered but the charge didn\'t go through.</string>
-    <string name="chargeReasonR22">DHLottery reported a processing delay.</string>
+    <string name="chargeReasonR22">Asked for confirmation after a processing delay but got no result.</string>
     <string name="chargeReasonR23">The deposit didn\'t increase after waiting 5 minutes.</string>
     <string name="chargeReasonR24">The app stopped during the charge, so the result couldn\'t be confirmed.</string>
 </resources>

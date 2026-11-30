@@ -372,7 +372,7 @@
     <string name="chargeReasonR19">チャージ後の残高が想定と異なります（チャージ前 %1$s → チャージ後 %2$s）。</string>
     <string name="chargeReasonR20">チャージ中に予期しない画面が表示されました。</string>
     <string name="chargeReasonR21">暗証番号を入力しましたが、チャージが進みませんでした。</string>
-    <string name="chargeReasonR22">同行福券が処理の遅延を通知しました。</string>
+    <string name="chargeReasonR22">処理遅延の後に確認を依頼しましたが、結果を受け取れませんでした。</string>
     <string name="chargeReasonR23">5分待っても預り金が増えませんでした。</string>
     <string name="chargeReasonR24">チャージ中にアプリが停止したため、結果を確認できませんでした。</string>
 </resources>
