@@ -43,12 +43,17 @@ android {
             }
             isMinifyEnabled = true
             isShrinkResources = true
+            // 키패드 판독(ML Kit) 네이티브 라이브러리가 ABI마다 6~11MB라 arm 만 넣는다.
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
         }
     }
+
+    // ML Kit 네이티브 라이브러리를 압축해 넣는다(설치 때 풀림).
+    packaging { jniLibs { useLegacyPackaging = true } }
 
     buildFeatures {
         compose = true
