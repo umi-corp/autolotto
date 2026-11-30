@@ -374,5 +374,5 @@
     <string name="chargeReasonR21">暗証番号を入力しましたが、チャージが進みませんでした。</string>
     <string name="chargeReasonR22">処理遅延の後に確認を依頼しましたが、結果を受け取れませんでした。</string>
     <string name="chargeReasonR23">5分待っても預り金が増えませんでした。</string>
-    <string name="chargeReasonR24">チャージ中にアプリが停止したため、結果を確認できませんでした。</string>
+    <string name="chargeReasonR24">チャージ中にアプリが終了しました。</string>
 </resources>
