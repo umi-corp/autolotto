@@ -50,9 +50,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.umicorp.autolotto.R
+import com.umicorp.autolotto.charge.CHARGE_PIN_LENGTH
 import kotlin.math.min
 
-internal const val PIN_LENGTH = 6
 private const val ZERO = '\u0000'
 
 /** 화면이 그리는 입력 상태. 숫자는 담지 않는다. */
@@ -68,8 +68,8 @@ internal data class PinView(
  * [press]가 두 번째 입력까지 일치하면 확정된 비밀번호 사본을 돌려주고, 받은 쪽이 다 쓴 뒤 0으로 덮는다.
  */
 internal class PinCapture {
-    private val first = CharArray(PIN_LENGTH)
-    private val second = CharArray(PIN_LENGTH)
+    private val first = CharArray(CHARGE_PIN_LENGTH)
+    private val second = CharArray(CHARGE_PIN_LENGTH)
 
     var view = PinView()
         private set
@@ -79,7 +79,7 @@ internal class PinCapture {
         buffer[view.count] = digit
         val count = view.count + 1
         view = view.copy(count = count, mismatch = false)
-        if (count < PIN_LENGTH) return null
+        if (count < CHARGE_PIN_LENGTH) return null
         if (!view.confirming) {
             view = view.copy(count = 0, confirming = true)
             return null
@@ -123,7 +123,7 @@ internal class PinHolder {
 }
 
 /**
- * 비밀번호 단계(DESIGN 결정 5·12). 제목·안내는 위에서 스크롤되고 점 줄·오류 문구·키패드는 아래에 고정된다.
+ * 비밀번호 단계. 제목·안내는 위에서 스크롤되고 점 줄·오류 문구·키패드는 아래에 고정된다.
  * 6자리째에서 바로 넘어가고, 두 번이 다르면 점 줄을 흔들고 첫 입력으로 돌아간다.
  */
 @Composable
@@ -200,7 +200,7 @@ private fun PinDots(count: Int, mismatches: Int) {
             .clearAndSetSemantics { contentDescription = progress },
         horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
     ) {
-        repeat(PIN_LENGTH) { i ->
+        repeat(CHARGE_PIN_LENGTH) { i ->
             val dot = Modifier.size(16.dp)
             Box(if (i < count) dot.background(ink, CircleShape) else dot.border(2.dp, ink, CircleShape))
         }

@@ -93,9 +93,9 @@ class ChargeDataTest {
 
         assertFalse(stopped.paused)
         assertTrue(stopped.enabled)
-        assertTrue(stopped.attemptedInRound(1251))
-        assertTrue(stopped.attemptedOn(day))
-        assertFalse(stopped.attemptedInRound(1252))
+        assertTrue(stopped.attempt?.round == 1251)
+        assertTrue(stopped.attempt?.date == day)
+        assertFalse(stopped.attempt?.round == 1252)
     }
 
     @Test
@@ -144,7 +144,7 @@ class ChargeDataTest {
 
         assertTrue(cancelled.records.isEmpty())
         assertEquals(AttemptState.STOPPED, cancelled.attempt?.state)
-        assertTrue(cancelled.attemptedInRound(1251))
+        assertTrue(cancelled.attempt?.round == 1251)
     }
 
     @Test
@@ -153,7 +153,7 @@ class ChargeDataTest {
 
         val wiped = started.wipeAccount()
 
-        assertTrue(wiped.attemptedInRound(1251))
+        assertTrue(wiped.attempt?.round == 1251)
         assertEquals(AttemptState.STOPPED, wiped.attempt?.state)
         assertTrue(wiped.records.isEmpty())
     }
@@ -166,7 +166,7 @@ class ChargeDataTest {
 
         assertEquals(once, twice)
         assertEquals(listOf(3L, 1L), other.records.map { it.id })
-        assertFalse(other.attemptedInRound(1251))
+        assertFalse(other.attempt?.round == 1251)
     }
 
     @Test
@@ -179,7 +179,7 @@ class ChargeDataTest {
         assertNull(paused.clearHistory())
         assertNull(inProgress.clearHistory())
         assertTrue(off.clearHistory()!!.records.isEmpty())
-        assertTrue(off.clearHistory()!!.attemptedInRound(1251))
+        assertTrue(off.clearHistory()!!.attempt?.round == 1251)
     }
 
     @Test

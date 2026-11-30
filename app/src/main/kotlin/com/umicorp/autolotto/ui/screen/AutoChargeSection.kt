@@ -52,7 +52,7 @@ import kotlinx.coroutines.launch
 private enum class ChargeSheet { Enable, ChangePin, Reconsent, Resume, History }
 
 /**
- * 설정 › 계정의 "예치금 자동 충전 [실험]" 행과 종속 행, 그 시트들(DESIGN 결정 1·2).
+ * 설정 › 계정의 "예치금 자동 충전 [실험]" 행과 종속 행, 그 시트들.
  * 켜기는 시트 끝 버튼에서만, 끄기는 스위치만 한다(켜진 상태에서 행 본문은 반응하지 않는다).
  * [historyRequest]가 바뀌면 충전 기록 시트를 연다(알림 진입).
  */
@@ -213,7 +213,7 @@ internal fun AutoChargeRows(
     }
 }
 
-/** 상태별 보조 문구(DESIGN 결정 2 표). 멈춤·재동의는 아이콘보다 문구가 먼저다. */
+/** 상태별 보조 문구. 멈춤·재동의는 아이콘보다 문구가 먼저다. */
 @Composable
 private fun ChargeRowStatus(state: ChargeRowState, alert: Boolean, amount: String) {
     val error = MaterialTheme.colorScheme.error

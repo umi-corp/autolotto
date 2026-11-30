@@ -17,11 +17,11 @@ import java.util.Locale
 /**
  * 백그라운드 알림 (원본 `SchedulerService.showNotification` 포트).
  *
- * 문구는 전부 하드코딩 한국어 — 백그라운드(Worker)에는 BuildContext/리소스 로케일이 없어서
- * 원본 `scheduler_service.dart`/`balance_alert_service.dart`와 동일하게 한국어로 고정한다(DESIGN §3).
- * 채널은 원본 `autolotto_channel`("AutoLotto 알림", importance HIGH)과 1:1.
+ * 이 파일의 문구는 하드코딩 한국어 — 원본 `scheduler_service.dart`/`balance_alert_service.dart`와 동일(DESIGN §3).
+ * 자동 충전 알림만 저장된 앱 언어로 리소스 문구를 고른다(`ChargeNotifier`, 채널 `auto_charge`).
+ * 기본 채널은 원본 `autolotto_channel`("AutoLotto 알림", importance HIGH)과 1:1.
  *
- * 알림 ID(원본과 동일): 자동구매 성공=1, 결과확인=2, 잔액부족=50, 재등록실패=98, 오류=99.
+ * 알림 ID(원본과 동일): 자동구매 성공=1, 결과확인=2, 잔액부족=50, 자동 충전=60, 재등록실패=98, 오류=99.
  */
 object Notifications {
 

@@ -2,7 +2,7 @@ package com.umicorp.autolotto.charge
 
 /**
  * m.dhlottery.co.kr 충전 화면(`/mypage/mndpChrg`)과 nProtect 키패드 팝업(`#withdrawPwdP`)용 스크립트.
- * 구조는 2026-11-30 POC·P1·P3에서 실측한 DOM(`.keybox.on` 점, `img.kpd-data` 칸, `.msgPop` 알림 레이어)을 따른다.
+ * 사이트 DOM(`.keybox.on` 점, `img.kpd-data` 칸, `.msgPop` 알림 레이어)에 기대므로 사이트가 바뀌면 여기부터 깨진다.
  */
 internal object PageScripts {
     private const val POPUP = "#withdrawPwdP"
@@ -29,7 +29,7 @@ internal object PageScripts {
 
     /**
      * 키패드 팝업이 실제로 제출할 금액. `fn_withdrawPwd` 가 보내는 `withdrawPwdP.requestParams.sEcAmt` 를 읽는다
-     * (sessionStorage 원본은 팝업을 띄운 뒤 사이트가 비운다 — 2026-11-30 Y700 실측).
+     * (sessionStorage 원본은 팝업을 띄운 뒤 사이트가 비운다).
      */
     const val POPUP_AMOUNT = """(function(){try{return String(withdrawPwdP.requestParams.sEcAmt);}catch(e){return '';}})()"""
 
@@ -60,7 +60,7 @@ internal object PageScripts {
 
     /**
      * slot 번째 숫자 칸 중심에서 터치를 받을 요소가 그 칸 자신인가. nProtect 는 방금 누른 칸 위에 터치 효과를 500ms
-     * 덮고 그 위에 떨어진 터치를 조용히 버린다(POC 실측: 같은 칸 420ms 재탭 유실).
+     * 덮고 그 위에 떨어진 터치를 조용히 버린다(같은 칸을 500ms 안에 다시 누르면 유실).
      */
     fun digitKeyFree(slot: Int) = """(function(){var k=document.querySelector('$KEYPAD'); if(!k) return false;
         var keys=[...k.querySelectorAll('img.kpd-data')].filter(function(e){return e.getBoundingClientRect().width>0}).sort(function(a,b){

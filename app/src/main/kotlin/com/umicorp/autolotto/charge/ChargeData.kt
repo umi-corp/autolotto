@@ -10,6 +10,9 @@ const val CHARGE_NOTICE_MONTH = "2026-12"
 val CHARGE_AMOUNTS = listOf(5_000, 10_000, 20_000, 30_000, 50_000)
 const val DEFAULT_CHARGE_AMOUNT = 5_000
 
+/** 케이뱅크 간편충전 비밀번호 자릿수. 6자리째를 누르면 사이트가 바로 제출한다. */
+const val CHARGE_PIN_LENGTH = 6
+
 private const val MAX_RECORDS = 50
 
 enum class ChargeResult { SUCCESS, NOT_CHARGED, FAILED, UNCONFIRMED, IN_PROGRESS }
@@ -23,8 +26,18 @@ enum class ChargeReason {
 /** 회차·하루 시도 몫과 종료 복구 표식. 표시용 기록과 따로 둬서 기록을 지워도 몫이 남는다. */
 enum class AttemptState { IN_PROGRESS, SUCCESS, STOPPED }
 
-/** [confirmTapped] = 처리 지연 팝업의 '간편충전 확인 요청'을 눌렀다(누르기 전에 기록, 두 번 누르지 않는다 — D5). */
-data class Attempt(val round: Int, val date: LocalDate, val state: AttemptState, val recordId: Long, val confirmTapped: Boolean = false)
+/**
+ * [owner] = 시도한 계정(다른 계정의 몫으로 막지 않는다). [confirmTapped] = 처리 지연 팝업의 '간편충전 확인 요청'을
+ * 눌렀다(누르기 전에 기록, 두 번 누르지 않는다 — SPEC D5).
+ */
+data class Attempt(
+    val round: Int,
+    val date: LocalDate,
+    val state: AttemptState,
+    val recordId: Long,
+    val owner: String? = null,
+    val confirmTapped: Boolean = false,
+)
 
 data class ChargeRecord(
     val id: Long,
@@ -54,10 +67,10 @@ data class ChargeData(
     val records: List<ChargeRecord>,
     val attempt: Attempt?,
 ) {
-    /** 로그아웃·계정 변경 안내(SN6·SN7)를 보일지: 켜져 있었거나 기록이 있었을 때만. */
+    /** 로그아웃·계정 변경 안내(`chargeSnackLogout`·`chargeSnackAccountChanged`)를 보일지: 켜져 있었거나 기록이 있었을 때만. */
     val noticeOnWipe: Boolean get() = enabled || records.isNotEmpty()
 
-    /** 데이터 초기화 안내(SN8)를 덧붙일지: 기능을 켠 적이 있을 때만. */
+    /** 데이터 초기화 안내(`chargeResetNote`)를 덧붙일지: 기능을 켠 적이 있을 때만. */
     val everUsed: Boolean get() = noticeOnWipe || owner != null || pin != null
 
     fun enable(pin: String, amount: Int, consentVersion: Int, consentAt: String, owner: String) = copy(
@@ -80,14 +93,17 @@ data class ChargeData(
 
     fun needsReconsent(currentVersion: Int) = enabled && consentVersion < currentVersion
 
-    fun attemptedInRound(round: Int) = attempt?.round == round
+    /** 이 계정으로 자동 충전이 켜져 있고 비밀번호가 있다. */
+    fun activeFor(userId: String) = enabled && pin != null && owner == userId
 
-    fun attemptedOn(date: LocalDate) = attempt?.date == date
+    /** 이 계정의 시도. 로그아웃 뒤에도 남아 같은 계정이 같은 회차·날에 다시 충전하지 않게 한다. */
+    fun attemptOf(userId: String): Attempt? = attempt?.takeIf { it.owner == userId }
 
-    /** 첫 숫자를 누르기 전 표식(W1). 이 commit 뒤로는 이번 회차·오늘의 몫을 쓴 것이다. */
+
+    /** 첫 숫자를 누르기 전 표식. 이 commit 뒤로는 이번 회차·오늘의 몫을 쓴 것이다. */
     fun beginAttempt(id: Long, at: Long, round: Int, date: LocalDate, before: Int, amount: Int = this.amount) = copy(
         records = prepend(ChargeRecord(id, at, round, amount, ChargeResult.IN_PROGRESS, null, before, null)),
-        attempt = Attempt(round, date, AttemptState.IN_PROGRESS, id),
+        attempt = Attempt(round, date, AttemptState.IN_PROGRESS, id, owner = owner),
     )
 
     /**
@@ -99,7 +115,7 @@ data class ChargeData(
         return copy(attempt = current.copy(confirmTapped = true))
     }
 
-    /** 진행 중 시도의 결과(W2). 실패·미확인은 사람이 확인할 때까지 정지한다. */
+    /** 진행 중 시도의 결과. 실패·미확인은 사람이 확인할 때까지 정지한다. */
     fun finishAttempt(
         result: ChargeResult,
         reason: ChargeReason?,
@@ -189,7 +205,7 @@ data class ChargeView(
     }
 }
 
-/** 설정 행 상태 6가지(DESIGN 결정 2). 정지와 재동의가 겹치면 정지가 먼저다. */
+/** 설정 행 상태 6가지. 정지와 재동의가 겹치면 정지가 먼저다. */
 enum class ChargeRowState { LOGGED_OUT, OFF, ON, ON_AUTO_OFF, PAUSED, RECONSENT }
 
 fun chargeRowState(loggedIn: Boolean, view: ChargeView, autoPurchaseEnabled: Boolean): ChargeRowState = when {

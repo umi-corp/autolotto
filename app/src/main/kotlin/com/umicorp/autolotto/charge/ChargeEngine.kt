@@ -7,7 +7,6 @@ import com.umicorp.autolotto.dhlottery.AuthService
 import com.umicorp.autolotto.dhlottery.DhlotterySession
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -23,14 +22,17 @@ sealed interface EngineOutcome {
 
     /** 제출 전에 사용자가 끄거나 계정이 바뀌었다. 진행 중 기록은 지웠고 몫은 썼다. */
     data object Cancelled : EngineOutcome
+
+    /** 시도 표식 뒤 결과를 저장하지 못했다. 진행 중 표식이 남아 다음 실행·앱 시작이 미확인으로 바꾸고 알린다. */
+    data object Unresolved : EngineOutcome
 }
 
 /**
  * 예약 구매 워커 안에서 충전을 정확히 한 번 수행한다(재시도 없음, SPEC F8·AC14). PurchaseLock 안에서 부른다.
  *
- * 쓰기 경계: 첫 숫자를 누르기 전에 진행 중 표식(W1)을, 처리 지연 팝업의 확인 요청을 누르기 전에 그 사실을,
- * 결과가 나오면 같은 기록을 확정(W2)한다. 프로세스가 중간에 끝나면 다음 실행이 미확인·정지로 복구한다.
- * W1 뒤로는 예외를 던지지 않는다(워커 재시도로 새지 않게) — 결과로 바꾼다.
+ * 쓰기 경계: 첫 숫자를 누르기 전에 진행 중 표식을, 처리 지연 팝업의 확인 요청을 누르기 전에 그 사실을,
+ * 결과가 나오면 같은 기록을 확정한다. 작업이 취소되거나 프로세스가 끝나면 표식이 남아 다음 실행이 미확인·정지로
+ * 바꾸고 알린다. 표식 뒤로는 취소 말고는 예외를 던지지 않는다(워커 재시도로 새지 않게) — 결과로 바꾼다.
  */
 class ChargeEngine(
     private val context: Context,
@@ -54,7 +56,7 @@ class ChargeEngine(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            // 표식(W1) 전: 사이트 구조가 예상과 다르거나 응답이 없다. 숫자를 누르지 않았다.
+            // 표식 전: 사이트 구조가 예상과 다르거나 응답이 없다. 숫자를 누르지 않았다.
             close(page, EngineOutcome.NotCharged(ChargeReason.R17))
         } finally {
             page.destroy()
@@ -70,7 +72,7 @@ class ChargeEngine(
         if (!page.waitFor(PageScripts.SITE_FLAGS_LOADED, timeoutMs = 10_000)) return EngineOutcome.NotCharged(ChargeReason.R17)
         val flags = JSONObject(page.evalString(PageScripts.SITE_FLAGS))
         if (flags.optString("use") != "Y" || flags.optString("maint") == "Y") return EngineOutcome.NotCharged(ChargeReason.R05)
-        page.popups().takeIf { it.alert != null || it.others > 0 || it.delay }?.let {
+        page.popups().takeIf { it.anyOpen }?.let {
             return EngineOutcome.NotCharged(ChargeReason.R12, it.alert ?: "")
         }
         val available = parseAvailableAmount(page.evalString(PageScripts.AVAILABLE_AMOUNT)) ?: return EngineOutcome.NotCharged(ChargeReason.R17)
@@ -118,7 +120,7 @@ class ChargeEngine(
         before: Int,
     ): EngineOutcome {
         val pin = currentPin() ?: return close(page, EngineOutcome.Cancelled)
-        if (pin.size != 6 || pin.any { it !in '0'..'9' }) {
+        if (pin.size != CHARGE_PIN_LENGTH || pin.any { it !in '0'..'9' }) {
             pin.fill('\u0000')
             return close(page, EngineOutcome.NotCharged(ChargeReason.R17))
         }
@@ -132,18 +134,18 @@ class ChargeEngine(
         }
         var submitted = false
         try {
-            for (k in 0 until 6) {
+            for (k in 0 until CHARGE_PIN_LENGTH) {
                 if (!io { store.chargeStillOn(userId) }) {
                     runCatching { page.clear(keypad) }
                     page.closePopup()
                     io { store.updateCharge { it.cancelAttempt() } }
                     return EngineOutcome.Cancelled
                 }
-                val popups = page.popups()
-                if (popups.alert != null || popups.others > 0 || popups.delay) return stopBeforeSubmit(page, keypad, ChargeReason.R16)
-                if (k == 5) submitted = true
+                if (page.popups().anyOpen) return stopBeforeSubmit(page, keypad, ChargeReason.R16)
+                val last = k == CHARGE_PIN_LENGTH - 1
+                if (last) submitted = true
                 page.tapDigit(keypad, digits.getValue(pin[k]))
-                if (k < 5) {
+                if (!last) {
                     delay(350)
                     if (page.dots() != k + 1) return stopBeforeSubmit(page, keypad, ChargeReason.R15)
                 }
@@ -151,7 +153,7 @@ class ChargeEngine(
             pin.fill('\u0000')
             return judge(page, amount, before)
         } catch (e: CancellationException) {
-            withContext(NonCancellable) { finish(ChargeResult.UNCONFIRMED, ChargeReason.R24, null) }
+            // 진행 중 표식을 그대로 둔다: 다음 실행(워커 재시도·앱 시작)이 미확인(R24)·정지로 바꾸고 알린다.
             throw e
         } catch (e: Exception) {
             return if (submitted) {
@@ -220,14 +222,18 @@ class ChargeEngine(
         after: Int?,
         siteMessage: String? = null,
         siteCode: String? = null,
-    ): EngineOutcome {
+    ): EngineOutcome = try {
         val data = io { store.updateCharge { it.finishAttempt(result, reason, after, siteMessage, siteCode) } }
-        return EngineOutcome.Finished(data.records.first { it.id == data.attempt?.recordId })
+        EngineOutcome.Finished(data.records.first { it.id == data.attempt?.recordId })
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        EngineOutcome.Unresolved
     }
 
-    /** 탭 직전마다 다시 읽는다: 꺼졌거나(비밀번호 삭제) 계정이 바뀌었으면 null. */
+    /** 꺼졌거나(비밀번호 삭제) 계정이 바뀌었으면 null. */
     private suspend fun currentPin(): CharArray? = io {
-        store.readCharge().takeIf { it.enabled && it.owner == userId }?.pin?.toCharArray()
+        store.readCharge().takeIf { it.activeFor(userId) }?.pin?.toCharArray()
     }
 
     private suspend fun close(page: ChargePage, outcome: EngineOutcome): EngineOutcome {

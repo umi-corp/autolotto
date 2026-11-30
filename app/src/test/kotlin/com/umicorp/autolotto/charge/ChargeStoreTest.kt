@@ -39,7 +39,7 @@ class ChargeStoreTest {
         assertEquals(20_000, read.amount)
         assertEquals("umi", read.owner)
         assertTrue(read.paused)
-        assertEquals(Attempt(1251, day, AttemptState.STOPPED, 9, confirmTapped = true), read.attempt)
+        assertEquals(Attempt(1251, day, AttemptState.STOPPED, 9, owner = "umi", confirmTapped = true), read.attempt)
         val record = read.records.single()
         assertEquals(ChargeRecord(9, 99L, 1251, 20_000, ChargeResult.FAILED, ChargeReason.R18, 3_000, 3_000, "잔액 부족 \"케이뱅크\"", "result=FAIL"), record)
     }

@@ -15,7 +15,7 @@ import kotlin.coroutines.resumeWithException
 
 /**
  * 키 칸 그림을 흑백으로 바꿔 ML Kit(번들 라틴 모델, 기기 안에서만 판독)로 칸마다 따로 읽는다.
- * ML Kit 는 글자 방향을 스스로 추정해 숫자 하나만 주면 9를 6으로 뒤집어 읽는다(POC v3 실측).
+ * ML Kit 는 글자 방향을 스스로 추정해 숫자 하나만 주면 9를 6으로 뒤집어 읽는다.
  * 그래서 칸 왼쪽에 방향이 분명한 기준 글자 [ANCHOR] 를 그려 넣고, 결과가 정확히 ANCHOR+숫자 한 자일 때만 채택한다.
  * 판독용 그림은 메모리에만 두고 파일로 쓰지 않는다(AC4-3).
  */
@@ -46,7 +46,7 @@ internal class KeypadOcr : AutoCloseable {
     private companion object {
         const val ANCHOR = "KEY"
 
-        /** 원본에서 한 글자를 두 기호로 쪼개 읽는 경우가 있어(POC v4) 0.6배로 한 번 더 읽는다. */
+        /** 원본 크기에서 한 글자를 두 기호로 쪼개 읽는 경우가 있어 0.6배로 한 번 더 읽는다. */
         val SCALES = listOf(1.0f, 0.6f)
 
         fun anchored(tile: Bitmap): Bitmap {

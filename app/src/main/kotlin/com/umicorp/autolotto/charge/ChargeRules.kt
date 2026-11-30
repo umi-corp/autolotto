@@ -77,7 +77,7 @@ fun judgeCharge(before: Int, amount: Int, o: Observation): Verdict = when {
     o.alert != null && COMPLETION_TEXT !in o.alert -> Verdict.Failed(ChargeReason.R18, o.alert, o.balance)
     o.balance == before + amount -> Verdict.Success(o.balance)
     o.balance != null && o.balance != before -> Verdict.Failed(ChargeReason.R19, null, o.balance)
-    o.elapsedMs >= SUBMIT_GRACE_MS && o.alert == null && o.submitStarted != true && o.dots in 0..5 ->
+    o.elapsedMs >= SUBMIT_GRACE_MS && !o.confirmTapped && o.alert == null && o.submitStarted != true && o.dots in 0..5 ->
         Verdict.Failed(ChargeReason.R21, null, o.balance)
     o.elapsedMs >= REFLECT_WAIT_MS -> Verdict.Unconfirmed(if (o.confirmTapped) ChargeReason.R22 else ChargeReason.R23, o.balance)
     else -> Verdict.Wait
@@ -103,15 +103,17 @@ sealed interface ChargeGate {
  * 예약 구매 한 번의 충전 분기(순수). 이번 회차 시도 기록이 무엇보다 먼저다: 실패·미확인 뒤 같은 회차
  * 재실행이 구매하거나 기존 실패 알림을 보내면 "이번 회차는 구매하지 않았다"는 알림과 어긋난다.
  */
-fun chargeGate(data: ChargeData, userId: String, round: Int, today: LocalDate, balance: Int?, cost: Int): ChargeGate = when {
-    data.attemptedInRound(round) ->
-        if (data.attempt?.state == AttemptState.SUCCESS) ChargeGate.Purchase else ChargeGate.SilentStop
-    !data.enabled || data.pin == null || data.owner != userId -> ChargeGate.Purchase
-    balance != null && balance >= cost -> ChargeGate.Purchase
-    data.paused -> ChargeGate.Purchase
-    data.attemptedOn(today) -> ChargeGate.SilentStop
-    data.needsReconsent(CHARGE_NOTICE_VERSION) -> ChargeGate.Reconsent
-    else -> ChargeGate.Check
+fun chargeGate(data: ChargeData, userId: String, round: Int, today: LocalDate, balance: Int?, cost: Int): ChargeGate {
+    val mine = data.attemptOf(userId)
+    return when {
+        mine?.round == round -> if (mine.state == AttemptState.SUCCESS) ChargeGate.Purchase else ChargeGate.SilentStop
+        !data.activeFor(userId) -> ChargeGate.Purchase
+        balance != null && balance >= cost -> ChargeGate.Purchase
+        data.paused -> ChargeGate.Purchase
+        mine?.date == today -> ChargeGate.SilentStop
+        data.needsReconsent(CHARGE_NOTICE_VERSION) -> ChargeGate.Reconsent
+        else -> ChargeGate.Check
+    }
 }
 
 // ---------------------------------------------------------------- 사전 확인 (F7)

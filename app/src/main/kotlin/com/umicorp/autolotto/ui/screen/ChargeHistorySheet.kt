@@ -71,7 +71,7 @@ internal fun boldPart(full: String, part: String, color: Color = Color.Unspecifi
 }
 
 /**
- * 충전 기록(DESIGN 결정 7): 정지 안내 → 최신순 기록 → 기록 모두 지우기. 열 때 워커가 바꾼 상태를 다시 읽는다.
+ * 충전 기록: 정지 안내 → 최신순 기록 → 기록 모두 지우기. 열 때 워커가 바꾼 상태를 다시 읽는다.
  */
 @Composable
 internal fun ChargeHistorySheet(
@@ -214,7 +214,7 @@ private class RecordTexts(
     fun description(vararg lines: String) = lines.filter { it.isNotBlank() }.joinToString("\n").replace(WORD_JOINER, "")
 }
 
-/** 금액은 줄 끝에서 쪼개지 않는다(DESIGN 결정 7, 등수별 당첨금과 같은 규칙). */
+/** 금액은 줄 끝에서 쪼개지 않는다(등수별 당첨금과 같은 규칙). */
 private fun unbreakable(text: String) = text.asIterable().joinToString(WORD_JOINER)
 
 /** 한 기록의 줄들: 언제·회차 → 결과 → 무슨 일 → 왜(사이트 문구 원문) → 잔액. 비밀번호·판독 결과는 없다. */

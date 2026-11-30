@@ -55,6 +55,7 @@ object SecureKeys {
     const val CHARGE_ATTEMPT_STATE = "charge_attempt_state"
     const val CHARGE_ATTEMPT_RECORD = "charge_attempt_record"
     const val CHARGE_ATTEMPT_CONFIRM = "charge_attempt_confirm"
+    const val CHARGE_ATTEMPT_OWNER = "charge_attempt_owner"
 
     /** 마이그레이션·일괄 처리용 전체 키 목록. */
     val ALL = listOf(
@@ -317,6 +318,7 @@ class SecureStore internal constructor(context: Context, preferences: SharedPref
         put(SecureKeys.CHARGE_ATTEMPT_STATE, next.attempt?.state?.name)
         put(SecureKeys.CHARGE_ATTEMPT_RECORD, next.attempt?.recordId?.toString())
         put(SecureKeys.CHARGE_ATTEMPT_CONFIRM, next.attempt?.confirmTapped?.toString())
+        put(SecureKeys.CHARGE_ATTEMPT_OWNER, next.attempt?.owner)
         check(e.commit()) { "charge_commit_failed" }
         next
     }
@@ -343,7 +345,11 @@ class SecureStore internal constructor(context: Context, preferences: SharedPref
         val date = read(SecureKeys.CHARGE_ATTEMPT_DATE)?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: return null
         val state = read(SecureKeys.CHARGE_ATTEMPT_STATE)?.let { runCatching { AttemptState.valueOf(it) }.getOrNull() } ?: return null
         val recordId = read(SecureKeys.CHARGE_ATTEMPT_RECORD)?.toLongOrNull() ?: return null
-        return Attempt(round, date, state, recordId, confirmTapped = read(SecureKeys.CHARGE_ATTEMPT_CONFIRM) == "true")
+        return Attempt(
+            round, date, state, recordId,
+            owner = read(SecureKeys.CHARGE_ATTEMPT_OWNER),
+            confirmTapped = read(SecureKeys.CHARGE_ATTEMPT_CONFIRM) == "true",
+        )
     }
 
     // === 전체 초기화 ===

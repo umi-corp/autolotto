@@ -96,6 +96,14 @@ class ChargeRulesTest {
         assertEquals(Verdict.Wait, judgeCharge(5_000, 10_000, seen(submitStarted = true, dots = 5, elapsedMs = 6_000)))
     }
 
+    @Test
+    fun `after the confirmation tap a missing submit signal is not a failure`() {
+        assertEquals(
+            Verdict.Wait,
+            judgeCharge(5_000, 10_000, seen(balance = 5_000, submitStarted = null, dots = 0, elapsedMs = 30_000, confirmTapped = true)),
+        )
+    }
+
     // ---- 판독 표 (AC9, P1) ----
 
     private val sprite = listOf("3", "7", "0", "9", "1", "6", "2", "8", "4", "5")
@@ -120,7 +128,7 @@ class ChargeRulesTest {
         assertEquals(DigitChoice.Rejected(ChargeReason.R14), chooseDigitMap(sprite, swapped))
     }
 
-    // ---- 워커 게이트 (Q1·Q2, AC5·AC7·AC18) ----
+    // ---- 워커 게이트 (AC5·AC7·AC8·AC18) ----
 
     private val day = LocalDate.of(2026, 12, 6)
     private val on = ChargeData.EMPTY.enable("135790", 10_000, CHARGE_NOTICE_VERSION, "x", "umi")
@@ -149,6 +157,23 @@ class ChargeRulesTest {
         assertEquals(ChargeGate.SilentStop, gate(failed.disable(), balance = 50_000))
         assertEquals(ChargeGate.Purchase, gate(succeeded))
         assertEquals(ChargeGate.Check, gate(failed.resume(null), round = 1252, today = day.plusDays(7)))
+    }
+
+    @Test
+    fun `another account's attempt in this round does not block a different user`() {
+        val othersFailure = on.copy(owner = "other").beginAttempt(1, 1L, 1251, day, 1_000)
+            .finishAttempt(ChargeResult.FAILED, ChargeReason.R18, 1_000).wipeAccount()
+
+        assertEquals(ChargeGate.Purchase, gate(othersFailure))
+        assertEquals(ChargeGate.Check, gate(othersFailure.enable("135790", 10_000, CHARGE_NOTICE_VERSION, "x", "umi")))
+    }
+
+    @Test
+    fun `the same user re-enabling in a round that already tried does not charge again`() {
+        val failedThenWiped = on.beginAttempt(1, 1L, 1251, day, 1_000)
+            .finishAttempt(ChargeResult.FAILED, ChargeReason.R18, 1_000).wipeAccount()
+
+        assertEquals(ChargeGate.SilentStop, gate(failedThenWiped.enable("135790", 10_000, CHARGE_NOTICE_VERSION, "x", "umi")))
     }
 
     @Test

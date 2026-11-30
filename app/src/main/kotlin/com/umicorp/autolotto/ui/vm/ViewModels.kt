@@ -454,7 +454,7 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     sealed interface LoginState {
         data object Idle : LoginState
         data object InProgress : LoginState
-        /** [chargeWiped] = 다른 계정이라 자동 충전 비밀번호·기록을 지웠다(SN7 안내). */
+        /** [chargeWiped] = 다른 계정이라 자동 충전 비밀번호·기록을 지웠다(`chargeSnackAccountChanged` 안내). */
         data class Success(val chargeWiped: Boolean = false) : LoginState
         data object InvalidCredentials : LoginState
         data object Error : LoginState
@@ -481,7 +481,7 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     /** 스낵바 표시 후 상태 소비. */
     fun consumeLoginState() { _loginState.value = LoginState.Idle }
 
-    /** @return true = 자동 충전 데이터를 지웠다(SN6 안내). */
+    /** @return true = 자동 충전 데이터를 지웠다(`chargeSnackLogout` 안내). */
     suspend fun logout(): Boolean = container.logout()
     fun refreshBalance() { viewModelScope.launch { container.refreshBalance() } }
 

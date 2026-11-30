@@ -20,7 +20,7 @@ import com.umicorp.autolotto.dhlottery.ApiConstants
 import com.umicorp.autolotto.dhlottery.DhlotterySession
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.roundToInt
@@ -29,7 +29,9 @@ import kotlin.math.roundToInt
 internal class Keypad(val digitSlots: List<Rect>, val clear: Rect)
 
 /** 사이트 팝업 상태 한 번. */
-internal data class Popups(val alert: String?, val delay: Boolean, val others: Int)
+internal data class Popups(val alert: String?, val delay: Boolean, val others: Int) {
+    val anyOpen: Boolean get() = alert != null || delay || others > 0
+}
 
 /**
  * 창 없는 WebView 로 충전 화면을 다룬다(P1: 정확 알람 → 워커 경로에서 화면 꺼짐·잠금·Doze 14/14). 메인 스레드 전용.
@@ -80,7 +82,8 @@ internal class ChargePage private constructor(private val web: WebView) {
     suspend fun load(url: String) {
         val done = CompletableDeferred<String>().also { pageDone = it }
         web.loadUrl(url)
-        withTimeout(PAGE_TIMEOUT_MS) { done.await() }
+        // 시간 초과를 취소 예외가 아닌 오류로 낸다(작업 취소와 구분해 결과로 바꾸려고).
+        withTimeoutOrNull(PAGE_TIMEOUT_MS) { done.await() } ?: error("page_timeout")
         delay(500)
     }
 
@@ -88,7 +91,7 @@ internal class ChargePage private constructor(private val web: WebView) {
     suspend fun eval(script: String): String {
         val out = CompletableDeferred<String>()
         web.evaluateJavascript(script) { out.complete(it ?: "null") }
-        return withTimeout(EVAL_TIMEOUT_MS) { out.await() }
+        return withTimeoutOrNull(EVAL_TIMEOUT_MS) { out.await() } ?: error("eval_timeout")
     }
 
     suspend fun evalString(script: String): String = unquote(eval(script))
@@ -154,7 +157,7 @@ internal class ChargePage private constructor(private val web: WebView) {
         tap(keypad.digitSlots[slot])
     }
 
-    /** 전체삭제는 실제 탭으로만 먹는다(POC: JS click 은 nProtect 가 무시). */
+    /** 전체삭제는 실제 탭으로만 먹는다(nProtect 가 JS click 을 무시한다). */
     suspend fun clear(keypad: Keypad) = tap(keypad.clear)
 
     suspend fun closePopup(): Boolean {

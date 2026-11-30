@@ -132,7 +132,7 @@ private fun ChargeSheetHeader(onClose: () -> Unit, step: Int? = null) {
     }
 }
 
-/** "실험" 알약(DESIGN 결정 13). 스크린 리더는 "실험 기능"으로 읽는다. */
+/** "실험" 알약. 스크린 리더는 "실험 기능"으로 읽는다. */
 @Composable
 internal fun ExperimentalPill(modifier: Modifier = Modifier) {
     val description = stringResource(R.string.chargeExperimentalDesc)
@@ -249,7 +249,7 @@ private val NOTICE_ITEMS = listOf(
     R.string.chargeNotice7Head to R.string.chargeNotice7Body,
 )
 
-/** 위험 안내 ①~⑦과 목록 끝의 동의 체크 하나(DESIGN 결정 4). */
+/** 위험 안내 ①~⑦과 목록 끝의 동의 체크 하나. */
 @Composable
 private fun NoticeStep(
     title: String,
@@ -285,7 +285,7 @@ private fun NoticeStep(
     }
 }
 
-/** 충전 금액 고르기(DESIGN 결정 6). */
+/** 충전 금액 고르기. */
 @Composable
 private fun AmountStep(
     amount: Int,
@@ -405,7 +405,7 @@ private fun rememberSheetCloser(sheetState: SheetState, onDismiss: () -> Unit): 
 }
 
 /**
- * 켜기 흐름(DESIGN 결정 3): 0 연결 확인 → 1 위험 안내 → 2 비밀번호 ×2 → 3 금액. 마지막 버튼 전에는 아무것도 저장하지 않는다.
+ * 켜기 흐름: 0 연결 확인 → 1 위험 안내 → 2 비밀번호 ×2 → 3 금액. 마지막 버튼 전에는 아무것도 저장하지 않는다.
  * 2·3단계에서는 닫기·끌어 내리기가 그만두기 확인을 묻고, 뒤로 가기는 앞 단계로 간다.
  */
 @Composable
@@ -484,7 +484,7 @@ private fun QuitDialog(onKeep: () -> Unit, onQuit: () -> Unit) {
     )
 }
 
-/** 비밀번호 바꾸기: 비밀번호 단계만, 단계 표시 없음. 지금 비밀번호는 묻지 않는다(DESIGN 결정 5). */
+/** 비밀번호 바꾸기: 비밀번호 단계만, 단계 표시 없음. 지금 비밀번호는 묻지 않는다. */
 @Composable
 internal fun ChangePinSheet(saving: Boolean, onDismiss: () -> Unit, onPin: (CharArray) -> Unit) {
     ChargeModalSheet(onDismiss = onDismiss, secure = true) {
@@ -492,7 +492,7 @@ internal fun ChangePinSheet(saving: Boolean, onDismiss: () -> Unit, onPin: (Char
     }
 }
 
-/** 재동의(DESIGN 결정 9): 고지 단계만. 닫으면 재동의 필요 상태로 남는다. */
+/** 재동의: 고지 단계만. 닫으면 재동의 필요 상태로 남는다. */
 @Composable
 internal fun ReconsentSheet(saving: Boolean, onDismiss: () -> Unit, onAgree: () -> Unit, onDecline: () -> Unit) {
     var agreed by remember { mutableStateOf(false) }
@@ -507,8 +507,8 @@ internal fun ReconsentSheet(saving: Boolean, onDismiss: () -> Unit, onAgree: () 
 }
 
 /**
- * 정지에서 다시 켜기(DESIGN 결정 10): 마지막 기록 요약, 실패·미확인이면 사이트 내역 확인 체크, 선택적으로 새 비밀번호.
- * 고지 판이 바뀌었으면 바뀐 고지를 먼저 보인다(결정 2).
+ * 정지에서 다시 켜기: 마지막 기록 요약, 실패·미확인이면 사이트 내역 확인 체크, 선택적으로 새 비밀번호.
+ * 고지 판이 바뀌었으면 바뀐 고지를 먼저 보인다.
  */
 @Composable
 internal fun ResumeChargeSheet(

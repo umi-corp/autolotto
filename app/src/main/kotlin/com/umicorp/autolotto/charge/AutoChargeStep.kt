@@ -34,7 +34,7 @@ object AutoChargeStep {
     ): Boolean {
         val now = ZonedDateTime.now(KST)
         val data = store.readCharge()
-        val mayCharge = !data.attemptedInRound(round) && data.enabled && data.pin != null && data.owner == userId
+        val mayCharge = data.attemptOf(userId)?.round != round && data.activeFor(userId)
         val balance = if (mayCharge) auth.getBalance() else null
         val language = store.getLanguage()
         when (chargeGate(data, userId, round, now.toLocalDate(), balance, cost)) {
@@ -59,7 +59,7 @@ object AutoChargeStep {
                 recordNotCharged(context, store, language, now, round, before, outcome.reason, outcome.siteMessage)
                 false
             }
-            EngineOutcome.Cancelled -> false
+            EngineOutcome.Cancelled, EngineOutcome.Unresolved -> false
             is EngineOutcome.Finished -> {
                 val r = outcome.record
                 val notice = when (r.result) {

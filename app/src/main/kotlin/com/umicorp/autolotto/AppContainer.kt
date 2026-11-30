@@ -316,7 +316,7 @@ class AppContainer(context: Context) {
 
     /**
      * 수동 로그인(설정 화면). 실패 시 throw(INVALID_CREDENTIALS 등) — 호출자가 매핑. 잔액알림은 안 함(원본과 동일).
-     * @return true = 다른 계정이라 이전 계정의 자동 충전 비밀번호·기록을 지웠고 안내(SN7)가 필요하다.
+     * @return true = 다른 계정이라 이전 계정의 자동 충전 비밀번호·기록을 지웠고 안내(`chargeSnackAccountChanged`)가 필요하다.
      */
     suspend fun login(id: String, pw: String): Boolean {
         loginMutex.withLock { auth.login(id, pw) }  // 락 해제 후 PurchaseLock — 중첩 금지(락 순서 규칙)
@@ -346,7 +346,7 @@ class AppContainer(context: Context) {
         return chargeWiped?.noticeOnWipe == true
     }
 
-    /** @return true = 자동 충전이 켜져 있었거나 기록이 있어 지웠고 안내(SN6)가 필요하다. */
+    /** @return true = 자동 충전이 켜져 있었거나 기록이 있어 지웠고 안내(`chargeSnackLogout`)가 필요하다. */
     suspend fun logout(): Boolean = withContext(Dispatchers.IO) {
         // 진행 중 autoLogin과 직렬화 — 로그아웃 직후 백그라운드 재로그인으로 상태가 되살아나는 것 방지.
         loginMutex.withLock { auth.logout() }
@@ -608,7 +608,7 @@ class AppContainer(context: Context) {
         }
     }
 
-    /** 켜기 흐름의 마지막 단계: 비밀번호·금액·동의 일시·고지 판을 한꺼번에 저장한다(AC1, DESIGN 결정 3). */
+    /** 켜기 흐름의 마지막 단계: 비밀번호·금액·동의 일시·고지 판을 한꺼번에 저장한다(SPEC AC1). */
     suspend fun enableCharge(pin: String, amount: Int) = withContext(Dispatchers.IO) {
         val owner = requireNotNull(_loggedInUserId.value ?: store.getCredentials().userId) { "로그인이 필요합니다." }
         updateCharge { it.enable(pin, amount, CHARGE_NOTICE_VERSION, nowIso(), owner) }
@@ -632,9 +632,9 @@ class AppContainer(context: Context) {
 
     /** @return false = 정지 중이거나 충전 진행 중이라 지우지 않았다. */
     suspend fun clearChargeHistory(): Boolean = withContext(Dispatchers.IO) {
-        var cleared = false
-        updateCharge { d -> d.clearHistory()?.also { cleared = true } ?: d }
-        cleared
+        val after = store.updateCharge { it.clearHistory() ?: it }
+        _charge.value = after.view()
+        after.records.isEmpty()
     }
 
     private fun updateCharge(change: (ChargeData) -> ChargeData) {
