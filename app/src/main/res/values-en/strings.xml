@@ -318,7 +318,6 @@
     <string name="chargeBalanceOne">Balance %1$s</string>
     <string name="chargeUnknown">Unknown</string>
     <string name="chargeSiteHistory">View charges on DHLottery</string>
-    <string name="chargeSiteMessage">DHLottery said: \"%1$s\"</string>
     <string name="chargeEmpty">No charges yet</string>
     <string name="chargeEmptySub">Each scheduled purchase that charges, or skips it, is recorded here.</string>
     <string name="chargeClearAll">Clear all history</string>
@@ -331,7 +330,6 @@
     <string name="chargeResumeNewPin">Enter a new charge PIN</string>
     <string name="chargeNext">Next</string>
     <string name="chargeReconsentTitle">Review the updated terms</string>
-    <string name="chargeChanged">Updated</string>
     <string name="chargeReconsentAgree">Agree and keep using</string>
     <string name="chargeReconsentDecline">Don\'t agree, turn off</string>
     <string name="chargeSnackOn">Auto charge is on.</string>

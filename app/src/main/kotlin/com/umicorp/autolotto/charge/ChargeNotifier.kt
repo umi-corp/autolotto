@@ -69,36 +69,9 @@ fun chargeReasonText(context: Context, record: ChargeRecord): String {
     val unknown = context.getString(R.string.chargeUnknown)
     fun money(v: Int?) = v?.let { won(context, it) } ?: unknown
     return when (val reason = record.reason ?: return "") {
-        ChargeReason.R07 -> context.getString(R.string.chargeReasonR07, won(context, record.amount))
-        ChargeReason.R12 -> context.getString(R.string.chargeReasonR12, record.siteMessage.orEmpty())
-        ChargeReason.R18 -> context.getString(R.string.chargeReasonR18, record.siteMessage.orEmpty())
-        ChargeReason.R19 -> context.getString(R.string.chargeReasonR19, money(record.before), money(record.after))
-        else -> context.getString(reasonRes(reason))
+        ChargeReason.R07 -> context.getString(reason.text, won(context, record.amount))
+        ChargeReason.R12, ChargeReason.R18 -> context.getString(reason.text, record.siteMessage.orEmpty())
+        ChargeReason.R19 -> context.getString(reason.text, money(record.before), money(record.after))
+        else -> context.getString(reason.text)
     }
-}
-
-private fun reasonRes(reason: ChargeReason): Int = when (reason) {
-    ChargeReason.R02 -> R.string.chargeReasonR02
-    ChargeReason.R03 -> R.string.chargeReasonR03
-    ChargeReason.R04 -> R.string.chargeReasonR04
-    ChargeReason.R05 -> R.string.chargeReasonR05
-    ChargeReason.R06 -> R.string.chargeReasonR06
-    ChargeReason.R07 -> R.string.chargeReasonR07
-    ChargeReason.R08 -> R.string.chargeReasonR08
-    ChargeReason.R09 -> R.string.chargeReasonR09
-    ChargeReason.R10 -> R.string.chargeReasonR10
-    ChargeReason.R11 -> R.string.chargeReasonR11
-    ChargeReason.R12 -> R.string.chargeReasonR12
-    ChargeReason.R13 -> R.string.chargeReasonR13
-    ChargeReason.R14 -> R.string.chargeReasonR14
-    ChargeReason.R15 -> R.string.chargeReasonR15
-    ChargeReason.R16 -> R.string.chargeReasonR16
-    ChargeReason.R17 -> R.string.chargeReasonR17
-    ChargeReason.R18 -> R.string.chargeReasonR18
-    ChargeReason.R19 -> R.string.chargeReasonR19
-    ChargeReason.R20 -> R.string.chargeReasonR20
-    ChargeReason.R21 -> R.string.chargeReasonR21
-    ChargeReason.R22 -> R.string.chargeReasonR22
-    ChargeReason.R23 -> R.string.chargeReasonR23
-    ChargeReason.R24 -> R.string.chargeReasonR24
 }

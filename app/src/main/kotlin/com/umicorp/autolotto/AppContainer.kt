@@ -318,7 +318,7 @@ class AppContainer(context: Context) {
      * 수동 로그인(설정 화면). 실패 시 throw(INVALID_CREDENTIALS 등) — 호출자가 매핑. 잔액알림은 안 함(원본과 동일).
      * @return true = 다른 계정이라 이전 계정의 자동 충전 비밀번호·기록을 지웠고 안내(`chargeSnackAccountChanged`)가 필요하다.
      */
-    suspend fun login(id: String, pw: String): Boolean {
+    suspend fun login(id: String, pw: String): Boolean = withContext(Dispatchers.IO) {
         loginMutex.withLock { auth.login(id, pw) }  // 락 해제 후 PurchaseLock — 중첩 금지(락 순서 규칙)
         // 로컬 계정 전환 커밋은 구매 임계구역과 직렬화(PurchaseLock) — 워커 구매·충전과 경합 방지.
         // 회차 가드·충전 데이터는 계정의 기록 — 다른 계정 로그인 시 무효화(같은 계정 재로그인은 보존).
@@ -343,7 +343,7 @@ class AppContainer(context: Context) {
         _loggedInUserId.value = id
         _autoLoginFailed.value = false
         auth.getBalance()?.let { _balance.value = it }
-        return chargeWiped?.noticeOnWipe == true
+        chargeWiped?.noticeOnWipe == true
     }
 
     /** @return true = 자동 충전이 켜져 있었거나 기록이 있어 지웠고 안내(`chargeSnackLogout`)가 필요하다. */
@@ -630,18 +630,14 @@ class AppContainer(context: Context) {
         updateCharge { it.reconsent(CHARGE_NOTICE_VERSION, nowIso()) }
     }
 
-    /** @return false = 정지 중이거나 충전 진행 중이라 지우지 않았다. */
-    suspend fun clearChargeHistory(): Boolean = withContext(Dispatchers.IO) {
-        val after = store.updateCharge { it.clearHistory() ?: it }
-        _charge.value = after.view()
-        after.records.isEmpty()
-    }
+    /** 정지 중이거나 충전 진행 중이면 지우지 않는다(화면은 그때 버튼 대신 안내를 보인다). */
+    suspend fun clearChargeHistory() = withContext(Dispatchers.IO) { updateCharge { it.clearHistory() ?: it } }
 
     private fun updateCharge(change: (ChargeData) -> ChargeData) {
         _charge.value = store.updateCharge(change).view()
     }
 
-    private fun nowIso(): String = OffsetDateTime.now(ZoneId.of("Asia/Seoul")).toString()
+    private fun nowIso(): String = OffsetDateTime.now(LEDGER_ZONE).toString()
 
     /** 화면별 ViewModel 팩토리(컴포지션 루트가 컨테이너 주입). */
     val viewModelFactory: ViewModelProvider.Factory = viewModelFactory {

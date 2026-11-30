@@ -1,16 +1,14 @@
 package com.umicorp.autolotto.charge
 
 import android.content.Context
+import com.umicorp.autolotto.data.LEDGER_ZONE
 import com.umicorp.autolotto.data.SecureStore
 import com.umicorp.autolotto.dhlottery.AuthService
 import com.umicorp.autolotto.dhlottery.DhlotterySession
-import java.time.ZoneId
 import java.time.ZonedDateTime
 
 /** 예약 구매 워커의 충전 단계. 모두 PurchaseLock 안에서 부른다. */
 object AutoChargeStep {
-    private val KST: ZoneId = ZoneId.of("Asia/Seoul")
-
     /** 결과를 쓰기 전에 끝난 시도를 미확인(R24)·정지로 바꾸고 알린다. 남은 시도가 없으면 아무것도 하지 않는다. */
     fun recoverStale(context: Context, store: SecureStore) {
         if (store.readCharge().attempt?.state != AttemptState.IN_PROGRESS) return
@@ -32,7 +30,7 @@ object AutoChargeStep {
         round: Int,
         cost: Int,
     ): Boolean {
-        val now = ZonedDateTime.now(KST)
+        val now = ZonedDateTime.now(LEDGER_ZONE)
         val data = store.readCharge()
         val mayCharge = data.attemptOf(userId)?.round != round && data.activeFor(userId)
         val balance = if (mayCharge) auth.getBalance() else null
@@ -53,7 +51,7 @@ object AutoChargeStep {
             return false
         }
         val before = checkNotNull(balance)
-        val outcome = ChargeEngine(context, store, session, auth, userId) { ZonedDateTime.now(KST) }.run(round, data.amount, before)
+        val outcome = ChargeEngine(context, store, session, auth, userId) { ZonedDateTime.now(LEDGER_ZONE) }.run(round, data.amount, before)
         return when (outcome) {
             is EngineOutcome.NotCharged -> {
                 recordNotCharged(context, store, language, now, round, before, outcome.reason, outcome.siteMessage)

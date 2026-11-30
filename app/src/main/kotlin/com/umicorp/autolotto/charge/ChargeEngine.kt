@@ -1,8 +1,11 @@
 package com.umicorp.autolotto.charge
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Rect
 import android.os.SystemClock
 import com.umicorp.autolotto.data.SecureStore
+import com.umicorp.autolotto.dhlottery.ApiConstants
 import com.umicorp.autolotto.dhlottery.AuthService
 import com.umicorp.autolotto.dhlottery.DhlotterySession
 import kotlinx.coroutines.CancellationException
@@ -66,8 +69,8 @@ class ChargeEngine(
 
     /** 키패드 열기까지. 막히면 시도 안 함 결과, 열리면 null. */
     private suspend fun prepare(page: ChargePage, amount: Int): EngineOutcome? {
-        page.load(ChargePage.CHARGE_URL)
-        if (page.currentUrl.contains("/login")) return EngineOutcome.NotCharged(ChargeReason.R17)
+        page.load(session.mobile(ApiConstants.CHARGE_PAGE))
+        if (page.currentUrl.contains(ApiConstants.LOGIN_PAGE)) return EngineOutcome.NotCharged(ChargeReason.R17)
         runCatching { page.eval(PageScripts.SUBMIT_HOOK) }
         if (!page.waitFor(PageScripts.SITE_FLAGS_LOADED, timeoutMs = 10_000)) return EngineOutcome.NotCharged(ChargeReason.R17)
         val flags = JSONObject(page.evalString(PageScripts.SITE_FLAGS))
@@ -98,16 +101,16 @@ class ChargeEngine(
         return close(page, EngineOutcome.NotCharged(ChargeReason.R17))
     }
 
-    private suspend fun readDigits(page: ChargePage, keypad: Keypad): DigitChoice {
-        KeypadOcr().use { ocr ->
-            val view = page.capture().let { image ->
-                try { runCatching { withContext(Dispatchers.Default) { ocr.readSlots(image, keypad.digitSlots) } }.getOrNull() } finally { image.recycle() }
-            }
-            val sprite = runCatching { page.sprite() }.getOrNull()?.let { (image, rects) ->
-                try { runCatching { withContext(Dispatchers.Default) { ocr.readSlots(image, rects) } }.getOrNull() } finally { image.recycle() }
-            }
-            return chooseDigitMap(sprite, view)
+    /** 스프라이트 원본 판독이 불완전하면(R13) 화면 판독은 하지 않는다. 판독 그림은 끝나면 바로 버린다. */
+    private suspend fun readDigits(page: ChargePage, keypad: Keypad): DigitChoice = KeypadOcr().use { ocr ->
+        suspend fun read(image: Bitmap, slots: List<Rect>): List<String>? = try {
+            runCatching { withContext(Dispatchers.Default) { ocr.readSlots(image, slots) } }.getOrNull()
+        } finally {
+            image.recycle()
         }
+        val sprite = runCatching { page.sprite() }.getOrNull()?.let { (image, rects) -> read(image, rects) }
+        val view = if (buildDigitMap(sprite) == null) null else read(page.capture(), keypad.digitSlots)
+        chooseDigitMap(sprite, view)
     }
 
     /** 시도 표식 → 1~5자리(매번 점 확인) → 6자리째(제출) → 판정. */

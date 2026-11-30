@@ -325,7 +325,6 @@
     <string name="chargeBalanceOne">잔액 %1$s</string>
     <string name="chargeUnknown">확인 못 함</string>
     <string name="chargeSiteHistory">동행복권 충전 내역 보기</string>
-    <string name="chargeSiteMessage">동행복권 메시지: \"%1$s\"</string>
     <string name="chargeEmpty">아직 충전 기록이 없습니다</string>
     <string name="chargeEmptySub">예약 구매 때 충전하거나 충전하지 않으면 여기에 남습니다.</string>
     <string name="chargeClearAll">기록 모두 지우기</string>
@@ -338,7 +337,6 @@
     <string name="chargeResumeNewPin">충전 비밀번호를 새로 입력하기</string>
     <string name="chargeNext">다음</string>
     <string name="chargeReconsentTitle">바뀐 안내 확인</string>
-    <string name="chargeChanged">바뀜</string>
     <string name="chargeReconsentAgree">동의하고 계속 사용</string>
     <string name="chargeReconsentDecline">동의하지 않고 끄기</string>
     <string name="chargeSnackOn">예치금 자동 충전을 켰습니다.</string>

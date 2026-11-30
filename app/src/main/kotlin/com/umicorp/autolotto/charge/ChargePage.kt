@@ -187,8 +187,6 @@ internal class ChargePage private constructor(private val web: WebView) {
         private const val PAGE_TIMEOUT_MS = 20_000L
         private const val EVAL_TIMEOUT_MS = 10_000L
 
-        const val CHARGE_URL = ApiConstants.DEFAULT_MOBILE + ApiConstants.CHARGE_PAGE
-
         /**
          * 창에 붙이지 않은 WebView 를 화면 크기로 배치하고, 워커가 HTTP 로그인한 세션 쿠키를 옮겨 심는다.
          * 메인 스레드에서 부른다.

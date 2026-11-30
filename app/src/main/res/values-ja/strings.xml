@@ -317,7 +317,6 @@
     <string name="chargeBalanceOne">残高 %1$s</string>
     <string name="chargeUnknown">不明</string>
     <string name="chargeSiteHistory">同行福券でチャージ履歴を見る</string>
-    <string name="chargeSiteMessage">同行福券のメッセージ：「%1$s」</string>
     <string name="chargeEmpty">チャージ履歴はまだありません</string>
     <string name="chargeEmptySub">予約購入でチャージした、またはしなかった記録がここに残ります。</string>
     <string name="chargeClearAll">履歴をすべて削除</string>
@@ -330,7 +329,6 @@
     <string name="chargeResumeNewPin">チャージ暗証番号を入力し直す</string>
     <string name="chargeNext">次へ</string>
     <string name="chargeReconsentTitle">変更された案内の確認</string>
-    <string name="chargeChanged">変更</string>
     <string name="chargeReconsentAgree">同意して利用を続ける</string>
     <string name="chargeReconsentDecline">同意せずにオフにする</string>
     <string name="chargeSnackOn">預り金の自動チャージをオンにしました。</string>

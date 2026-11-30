@@ -1,5 +1,7 @@
 package com.umicorp.autolotto.charge
 
+import androidx.annotation.StringRes
+import com.umicorp.autolotto.R
 import java.time.LocalDate
 
 /** 위험 고지 판. 고지 문구(C0~C10)를 바꾸면 올린다 — 올린 판으로 업데이트되면 다음 충전 전에 다시 동의받는다. */
@@ -17,10 +19,31 @@ private const val MAX_RECORDS = 50
 
 enum class ChargeResult { SUCCESS, NOT_CHARGED, FAILED, UNCONFIRMED, IN_PROGRESS }
 
-/** 기록·알림의 이유. 이름이 문구 파일의 키(R01~R23)와 같다. R24는 종료 복구용 추가 문구. */
-enum class ChargeReason {
-    R02, R03, R04, R05, R06, R07, R08, R09, R10, R11, R12, R13, R14, R15, R16, R17,
-    R18, R19, R20, R21, R22, R23, R24,
+/** 기록·알림의 이유. 이름이 문구 파일의 키(R02~R24)와 같다. */
+enum class ChargeReason(@StringRes val text: Int) {
+    R02(R.string.chargeReasonR02),
+    R03(R.string.chargeReasonR03),
+    R04(R.string.chargeReasonR04),
+    R05(R.string.chargeReasonR05),
+    R06(R.string.chargeReasonR06),
+    R07(R.string.chargeReasonR07),
+    R08(R.string.chargeReasonR08),
+    R09(R.string.chargeReasonR09),
+    R10(R.string.chargeReasonR10),
+    R11(R.string.chargeReasonR11),
+    R12(R.string.chargeReasonR12),
+    R13(R.string.chargeReasonR13),
+    R14(R.string.chargeReasonR14),
+    R15(R.string.chargeReasonR15),
+    R16(R.string.chargeReasonR16),
+    R17(R.string.chargeReasonR17),
+    R18(R.string.chargeReasonR18),
+    R19(R.string.chargeReasonR19),
+    R20(R.string.chargeReasonR20),
+    R21(R.string.chargeReasonR21),
+    R22(R.string.chargeReasonR22),
+    R23(R.string.chargeReasonR23),
+    R24(R.string.chargeReasonR24),
 }
 
 /** 회차·하루 시도 몫과 종료 복구 표식. 표시용 기록과 따로 둬서 기록을 지워도 몫이 남는다. */
@@ -177,7 +200,7 @@ data class ChargeData(
         needsReconsent = needsReconsent(CHARGE_NOTICE_VERSION),
         records = records,
         everUsed = everUsed,
-        inProgress = attempt?.state == AttemptState.IN_PROGRESS,
+        canClearHistory = clearHistory() != null,
     )
 
     companion object {
@@ -196,10 +219,8 @@ data class ChargeView(
     val needsReconsent: Boolean,
     val records: List<ChargeRecord>,
     val everUsed: Boolean,
-    val inProgress: Boolean,
+    val canClearHistory: Boolean,
 ) {
-    val canClearHistory: Boolean get() = !paused && !inProgress
-
     companion object {
         val EMPTY = ChargeData.EMPTY.view()
     }

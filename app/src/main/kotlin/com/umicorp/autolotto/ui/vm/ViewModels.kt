@@ -528,7 +528,7 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
 
     suspend fun reconsentCharge() = container.reconsentCharge()
 
-    suspend fun clearChargeHistory(): Boolean = container.clearChargeHistory()
+    suspend fun clearChargeHistory() = container.clearChargeHistory()
 
     private suspend fun consumePin(pin: CharArray, save: suspend (String) -> Unit) {
         try {
