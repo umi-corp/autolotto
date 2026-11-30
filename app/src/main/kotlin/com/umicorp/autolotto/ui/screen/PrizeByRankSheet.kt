@@ -75,7 +75,7 @@ import com.umicorp.autolotto.ui.util.localizedRank
 import com.umicorp.autolotto.ui.vm.HistoryViewModel
 import kotlinx.coroutines.launch
 
-private const val WORD_JOINER = "\u2060"
+internal const val WORD_JOINER = "\u2060"
 
 @Composable
 internal fun PrizeByRankLink(onClick: () -> Unit) {
