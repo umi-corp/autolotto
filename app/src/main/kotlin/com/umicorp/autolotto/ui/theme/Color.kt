@@ -29,6 +29,15 @@ val LgMuted = Color(0xFF6B7280)          // 보조 텍스트
 val LgOutline = Color(0xFFD6CDBB)        // 크림 톤 외곽선
 val LgError = Color(0xFFBA1A1A)
 
+// 경고 글자(LgAmber 원색은 흰 바탕 대비가 낮아 글자에 쓰지 않는다) · 경고 알약(라이트, 다크) · 중립 알약 글자(라이트)
+val LgWarnInk = Color(0xFF8A5200)
+val LgWarnInkDark = Color(0xFFFFB95C)
+val LgWarnContainer = Color(0xFFFFE7C2)
+val LgOnWarnContainer = Color(0xFF5A3500)
+val LgWarnContainerDark = Color(0xFF5A3D0E)
+val LgOnWarnContainerDark = Color(0xFFFFDDB0)
+val LgMutedPillInk = Color(0xFF4A4F5C)
+
 // CTA 딥네이비 그라디언트 (execBuy 등 핵심 버튼)
 val LgCtaNavyStart = Color(0xFF16233F)
 val LgCtaNavyEnd = Color(0xFF24406B)
@@ -58,6 +67,8 @@ val LightColors = lightColorScheme(
     onTertiaryContainer = Color(0xFF20330A),
     error = LgError,
     onError = Color.White,
+    errorContainer = Color(0xFFFFDAD6),
+    onErrorContainer = Color(0xFF410002),
     background = LgCream,
     onBackground = LgInk,
     surface = LgCream,
@@ -90,4 +101,6 @@ val DarkColors = darkColorScheme(
     surfaceVariant = Color(0xFF3A3A40),
     onSurfaceVariant = Color(0xFFC7C2B6),
     outline = Color(0xFF6E6A5E),
+    errorContainer = Color(0xFF93000A),
+    onErrorContainer = Color(0xFFFFDAD6),
 )

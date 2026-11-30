@@ -46,6 +46,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -144,16 +145,18 @@ fun AppShell(pendingTab: MutableStateFlow<String?>? = null) {
     val pagerState = rememberPagerState(pageCount = { tabs.size })
     val scope = rememberCoroutineScope()
     var prizeRound by remember { mutableStateOf<Int?>(null) }
+    var chargeHistoryRequest by remember { mutableIntStateOf(0) }
 
     // 알림 탭 진입: 지정 탭으로 즉시 이동 후 소비 — cold(스플래시 뒤)/warm(onNewIntent) 공용.
     LaunchedEffect(pendingTab) {
         pendingTab?.collect { tab ->
             val page = when (tab) {
                 Notifications.TAB_HISTORY -> 2
-                Notifications.TAB_SETTINGS -> 3
+                Notifications.TAB_SETTINGS, Notifications.TAB_CHARGE_HISTORY -> 3
                 else -> null
             }
             if (page != null) {
+                if (tab == Notifications.TAB_CHARGE_HISTORY) chargeHistoryRequest++
                 pagerState.scrollToPage(page)
                 pendingTab.value = null
             }
@@ -198,6 +201,8 @@ fun AppShell(pendingTab: MutableStateFlow<String?>? = null) {
                 )
                 else -> SettingsScreen(
                     modifier = screenModifier,
+                    visible = pagerState.currentPage == 3,
+                    chargeHistoryRequest = chargeHistoryRequest,
                     onNavigateToNumbers = { scope.launch { pagerState.animateScrollToPage(1) } },
                 )
             }

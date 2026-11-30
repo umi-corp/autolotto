@@ -136,7 +136,12 @@ import kotlinx.coroutines.launch
  * 신뢰성을 위해 추가(DESIGN §11에서 Slice 5 UI로 보류했던 런타임 권한 유도).
  */
 @Composable
-fun SettingsScreen(modifier: Modifier = Modifier, onNavigateToNumbers: () -> Unit) {
+fun SettingsScreen(
+    modifier: Modifier = Modifier,
+    visible: Boolean = true,
+    chargeHistoryRequest: Int = 0,
+    onNavigateToNumbers: () -> Unit,
+) {
     val vm: SettingsViewModel = appViewModel()
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
@@ -155,6 +160,12 @@ fun SettingsScreen(modifier: Modifier = Modifier, onNavigateToNumbers: () -> Uni
     val language by vm.language.collectAsState()
     val loginState by vm.loginState.collectAsState()
     val supportDot by vm.supportDot.collectAsState()
+    val charge by vm.charge.collectAsState()
+
+    LifecycleResumeEffect(visible) {
+        if (visible) vm.refreshCharge()
+        onPauseOrDispose { }
+    }
 
     // 알림 토글(원본 _purchaseNoti/_resultNoti) — 화면-로컬, 비영속(원본과 동일하게 표시용).
     var purchaseNoti by remember { mutableStateOf(true) }
@@ -266,6 +277,14 @@ fun SettingsScreen(modifier: Modifier = Modifier, onNavigateToNumbers: () -> Uni
                             }
                         }
                     },
+                )
+                HorizontalDivider()
+                AutoChargeRows(
+                    vm = vm,
+                    isLoggedIn = isLoggedIn,
+                    autoEnabled = autoEnabled,
+                    historyRequest = chargeHistoryRequest,
+                    onMessage = { scope.launch { snackbar.showSnackbar(it) } },
                 )
             }
             Spacer(Modifier.height(24.dp))
@@ -487,6 +506,7 @@ fun SettingsScreen(modifier: Modifier = Modifier, onNavigateToNumbers: () -> Uni
     }
     if (showReset) {
         ResetDialog(
+            chargeNote = charge.everUsed,
             onDismiss = { showReset = false },
             onConfirm = { vm.resetAll(); showReset = false },
         )
@@ -526,11 +546,11 @@ private fun SettingsSection(title: String, content: @Composable () -> Unit) {
 
 /** ListItem 컨테이너 투명 — 부모 카드색이 비치게(섹션 묶음 룩). */
 @Composable
-private fun transparentListColors() = ListItemDefaults.colors(containerColor = Color.Transparent)
+internal fun transparentListColors() = ListItemDefaults.colors(containerColor = Color.Transparent)
 
 /** 광택 그라디언트 아이콘 타일(Lucky Gloss) — 행별 [tint]로 캔디 컬러 구분. */
 @Composable
-private fun SettingIcon(icon: ImageVector, tint: Color = LgTeal) = GlossyIconTile(icon = icon, tint = tint)
+internal fun SettingIcon(icon: ImageVector, tint: Color = LgTeal) = GlossyIconTile(icon = icon, tint = tint)
 
 /** 스위치 행(원본 SwitchListTile) — 행 전체 탭으로도 토글. */
 @Composable
@@ -554,7 +574,7 @@ private fun SwitchRow(
 
 /** 인라인 드롭다운(원본 trailing DropdownButton). 트리거 = 라벨+▾, 항목은 DropdownMenu. */
 @Composable
-private fun <T> InlineDropdown(
+internal fun <T> InlineDropdown(
     selected: T,
     options: List<T>,
     label: @Composable (T) -> String,
@@ -694,11 +714,13 @@ private fun LoginDialog(onDismiss: () -> Unit, onLogin: (String, String) -> Unit
 }
 
 @Composable
-private fun ResetDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
+private fun ResetDialog(chargeNote: Boolean, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    val message = stringResource(R.string.dialogResetMessage)
+    val note = stringResource(R.string.chargeResetNote)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.dialogResetTitle)) },
-        text = { Text(stringResource(R.string.dialogResetMessage)) },
+        text = { Text(if (chargeNote) message + "\n" + note else message) },
         confirmButton = {
             TextButton(onClick = onConfirm) {
                 Text(stringResource(R.string.buttonReset2), color = MaterialTheme.colorScheme.error)
@@ -758,7 +780,7 @@ private fun languageLabel(code: String): String = when (code) {
 
 // ===== 플랫폼 헬퍼(원본 url_launcher / battery MethodChannel 대응) =====
 
-private fun openUrl(context: Context, url: String) =
+internal fun openUrl(context: Context, url: String) =
     context.launchActivitySafely(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
 
 // Custom Tabs 미지원 브라우저는 같은 인텐트를 일반 ACTION_VIEW로 연다.
@@ -788,6 +810,6 @@ private fun requestIgnoreBatteryOptimizations(context: Context) {
     )
 }
 
-private const val URL_CHARGE = "https://www.dhlottery.co.kr/mypage/mndpChrg"
+internal const val URL_CHARGE = "https://www.dhlottery.co.kr/mypage/mndpChrg"
 private const val URL_OPENSOURCE = "https://github.com/umi-corp/autolotto"
 private const val URL_DONATION = "https://buymeacoffee.com/umicorp"
