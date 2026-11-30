@@ -454,7 +454,8 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     sealed interface LoginState {
         data object Idle : LoginState
         data object InProgress : LoginState
-        data object Success : LoginState
+        /** [chargeWiped] = 다른 계정이라 자동 충전 비밀번호·기록을 지웠다(SN7 안내). */
+        data class Success(val chargeWiped: Boolean = false) : LoginState
         data object InvalidCredentials : LoginState
         data object Error : LoginState
     }
@@ -469,8 +470,7 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch {
             _loginState.value = LoginState.InProgress
             _loginState.value = try {
-                container.login(u, p)
-                LoginState.Success
+                LoginState.Success(chargeWiped = container.login(u, p))
             } catch (e: Exception) {
                 if ((e.message ?: "").contains("INVALID_CREDENTIALS")) LoginState.InvalidCredentials
                 else LoginState.Error
@@ -481,7 +481,8 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     /** 스낵바 표시 후 상태 소비. */
     fun consumeLoginState() { _loginState.value = LoginState.Idle }
 
-    fun logout() { viewModelScope.launch { container.logout() } }
+    /** @return true = 자동 충전 데이터를 지웠다(SN6 안내). */
+    suspend fun logout(): Boolean = container.logout()
     fun refreshBalance() { viewModelScope.launch { container.refreshBalance() } }
 
     fun setAutoEnabled(v: Boolean) { viewModelScope.launch { container.setAutoEnabled(v) } }
@@ -504,6 +505,38 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     fun setBalanceAlertEnabled(v: Boolean) { viewModelScope.launch { container.setBalanceAlertEnabled(v) } }
     fun setBalanceAlertThreshold(v: Int) { viewModelScope.launch { container.setBalanceAlertThreshold(v) } }
     fun resetAll() { viewModelScope.launch { container.resetAll() } }
+
+    // === 예치금 자동 충전(실험) — 비밀번호는 CharArray로 받아 저장 뒤 0으로 덮는다 ===
+
+    val charge = container.charge
+
+    fun refreshCharge() { viewModelScope.launch { container.refreshCharge() } }
+
+    suspend fun checkChargeLink(): AppContainer.ChargeLink = container.checkChargeLink()
+
+    suspend fun enableCharge(pin: CharArray, amount: Int) = consumePin(pin) { container.enableCharge(it, amount) }
+
+    fun disableCharge() { viewModelScope.launch { container.disableCharge() } }
+
+    suspend fun changeChargePin(pin: CharArray) = consumePin(pin) { container.changeChargePin(it) }
+
+    fun setChargeAmount(amount: Int) { viewModelScope.launch { container.setChargeAmount(amount) } }
+
+    suspend fun resumeCharge(newPin: CharArray?, reconsent: Boolean) {
+        if (newPin == null) container.resumeCharge(null, reconsent) else consumePin(newPin) { container.resumeCharge(it, reconsent) }
+    }
+
+    suspend fun reconsentCharge() = container.reconsentCharge()
+
+    suspend fun clearChargeHistory(): Boolean = container.clearChargeHistory()
+
+    private suspend fun consumePin(pin: CharArray, save: suspend (String) -> Unit) {
+        try {
+            save(String(pin))
+        } finally {
+            pin.fill('\u0000')
+        }
+    }
 
     companion object {
         /**

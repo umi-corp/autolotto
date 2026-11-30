@@ -4,7 +4,13 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import com.umicorp.autolotto.charge.Attempt
+import com.umicorp.autolotto.charge.AttemptState
+import com.umicorp.autolotto.charge.ChargeCodec
+import com.umicorp.autolotto.charge.ChargeData
+import com.umicorp.autolotto.charge.DEFAULT_CHARGE_AMOUNT
 import com.umicorp.autolotto.support.newSupportKey
+import java.time.LocalDate
 
 /**
  * 보안저장 키 문자열 — Flutter `SecureStorageService`와 1:1.
@@ -34,6 +40,20 @@ object SecureKeys {
     /** 네이티브 전용 — 문의 게시판 기기 키(로그 금지)와 상태 "확인 필요". ALL(이관 목록) 미포함. */
     const val SUPPORT_KEY = "support_key"
     const val SUPPORT_CHECK_NEEDED = "support_check_needed"
+
+    /** 네이티브 전용 — 예치금 자동 충전. 비밀번호(로그 금지)·설정·기록·시도 몫. ALL(이관 목록) 미포함. */
+    const val CHARGE_PIN = "charge_pin"
+    const val CHARGE_ENABLED = "charge_enabled"
+    const val CHARGE_AMOUNT = "charge_amount"
+    const val CHARGE_CONSENT_VERSION = "charge_consent_version"
+    const val CHARGE_CONSENT_AT = "charge_consent_at"
+    const val CHARGE_PAUSED = "charge_paused"
+    const val CHARGE_OWNER = "charge_owner"
+    const val CHARGE_RECORDS = "charge_records"
+    const val CHARGE_ATTEMPT_ROUND = "charge_attempt_round"
+    const val CHARGE_ATTEMPT_DATE = "charge_attempt_date"
+    const val CHARGE_ATTEMPT_STATE = "charge_attempt_state"
+    const val CHARGE_ATTEMPT_RECORD = "charge_attempt_record"
 
     /** 마이그레이션·일괄 처리용 전체 키 목록. */
     val ALL = listOf(
@@ -270,9 +290,58 @@ class SecureStore internal constructor(context: Context, preferences: SharedPref
         return key
     }
 
+    // === 예치금 자동 충전 ===
+
+    /** 충전 상태 전체(비밀번호 포함 — 로그 금지). */
+    fun readCharge(): ChargeData = synchronized(CHARGE_LOCK) { readChargeUnlocked() }
+
+    /**
+     * 충전 상태 읽기-수정-쓰기의 단일 경로. 워커와 화면이 서로 다른 인스턴스를 쓰므로 동반 객체 락으로 직렬화하고,
+     * 바뀐 키 전부를 한 번의 commit으로 쓴다. commit 실패는 던진다(돈 경로에서 조용한 실패 금지).
+     */
+    fun updateCharge(change: (ChargeData) -> ChargeData): ChargeData = synchronized(CHARGE_LOCK) {
+        val next = change(readChargeUnlocked())
+        val e = prefs.edit()
+        fun put(key: String, value: String?) { if (value == null) e.remove(key) else e.putString(key, value) }
+        put(SecureKeys.CHARGE_PIN, next.pin)
+        put(SecureKeys.CHARGE_ENABLED, next.enabled.toString())
+        put(SecureKeys.CHARGE_AMOUNT, next.amount.toString())
+        put(SecureKeys.CHARGE_CONSENT_VERSION, next.consentVersion.toString())
+        put(SecureKeys.CHARGE_CONSENT_AT, next.consentAt)
+        put(SecureKeys.CHARGE_PAUSED, next.paused.toString())
+        put(SecureKeys.CHARGE_OWNER, next.owner)
+        put(SecureKeys.CHARGE_RECORDS, ChargeCodec.encode(next.records))
+        put(SecureKeys.CHARGE_ATTEMPT_ROUND, next.attempt?.round?.toString())
+        put(SecureKeys.CHARGE_ATTEMPT_DATE, next.attempt?.date?.toString())
+        put(SecureKeys.CHARGE_ATTEMPT_STATE, next.attempt?.state?.name)
+        put(SecureKeys.CHARGE_ATTEMPT_RECORD, next.attempt?.recordId?.toString())
+        check(e.commit()) { "charge_commit_failed" }
+        next
+    }
+
+    private fun readChargeUnlocked() = ChargeData(
+        pin = read(SecureKeys.CHARGE_PIN),
+        enabled = read(SecureKeys.CHARGE_ENABLED) == "true",
+        amount = read(SecureKeys.CHARGE_AMOUNT)?.toIntOrNull() ?: DEFAULT_CHARGE_AMOUNT,
+        consentVersion = read(SecureKeys.CHARGE_CONSENT_VERSION)?.toIntOrNull() ?: 0,
+        consentAt = read(SecureKeys.CHARGE_CONSENT_AT),
+        paused = read(SecureKeys.CHARGE_PAUSED) == "true",
+        owner = read(SecureKeys.CHARGE_OWNER),
+        records = ChargeCodec.decode(read(SecureKeys.CHARGE_RECORDS)),
+        attempt = readAttempt(),
+    )
+
+    private fun readAttempt(): Attempt? {
+        val round = read(SecureKeys.CHARGE_ATTEMPT_ROUND)?.toIntOrNull() ?: return null
+        val date = read(SecureKeys.CHARGE_ATTEMPT_DATE)?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: return null
+        val state = read(SecureKeys.CHARGE_ATTEMPT_STATE)?.let { runCatching { AttemptState.valueOf(it) }.getOrNull() } ?: return null
+        val recordId = read(SecureKeys.CHARGE_ATTEMPT_RECORD)?.toLongOrNull() ?: return null
+        return Attempt(round, date, state, recordId)
+    }
+
     // === 전체 초기화 ===
 
-    fun clearAll() {
+    fun clearAll() = synchronized(CHARGE_LOCK) {
         // 마이그레이션 플래그는 유지 — 초기화 후 구 Flutter 데이터가 되살아나지 않도록.
         prefs.edit().clear().putBoolean(MIGRATION_FLAG, true).commit()
     }
@@ -295,5 +364,8 @@ class SecureStore internal constructor(context: Context, preferences: SharedPref
 
         // 마이그레이션 1회성 보장용 프로세스 락(동시 생성 대비).
         val MIGRATION_LOCK = Any()
+
+        // 충전 상태 읽기-수정-쓰기 직렬화(인스턴스가 여럿이라 동반 객체 락).
+        val CHARGE_LOCK = Any()
     }
 }

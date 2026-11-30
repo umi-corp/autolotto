@@ -37,14 +37,25 @@ object Notifications {
     const val TAB_HISTORY = "history"
     const val TAB_SETTINGS = "settings"
 
+    /** 설정 탭으로 가서 충전 기록 시트를 연다(자동 충전 알림). */
+    const val TAB_CHARGE_HISTORY = "charge_history"
+
     /**
      * 알림 표시. 본문이 여러 줄이므로 BigTextStyle로 전체 노출(원본 flutter_local_notifications가
      * 멀티라인 body를 그대로 보여준 동작과 동등).
      *
      * POST_NOTIFICATIONS(API33+) 미허용 시 시스템이 조용히 무시한다 — 권한 요청 UI는 다음 슬라이스(설정/홈).
      */
-    fun show(context: Context, title: String, body: String, id: Int, tab: String? = null) {
-        ensureChannel(context)
+    fun show(
+        context: Context,
+        title: String,
+        body: String,
+        id: Int,
+        tab: String? = null,
+        channelId: String = CHANNEL_ID,
+        channelName: String = CHANNEL_NAME,
+    ) {
+        ensureChannel(context, channelId, channelName)
         // 탭 시 앱 실행(+지정 탭 이동). contentIntent가 없으면 알림을 눌러도 아무 일도 없다(사용자 피드백).
         val contentIntent = PendingIntent.getActivity(
             context,
@@ -55,7 +66,7 @@ object Notifications {
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+        val notification = NotificationCompat.Builder(context, channelId)
             .setContentIntent(contentIntent)
             .setSmallIcon(R.mipmap.ic_launcher) // 원본도 @mipmap/ic_launcher를 알림 아이콘으로 사용
             .setColor(BRAND_TEAL) // 작은 아이콘/앱 이름 액센트에 브랜드 틸 적용
@@ -70,9 +81,10 @@ object Notifications {
         NotificationManagerCompat.from(context).notify(id, notification)
     }
 
-    private fun ensureChannel(context: Context) {
-        val channel = NotificationChannel(CHANNEL_ID, CHANNEL_NAME, NotificationManager.IMPORTANCE_HIGH).apply {
-            description = CHANNEL_DESC
+    /** 이미 있는 채널이면 이름만 갱신된다(언어가 바뀐 뒤 채널 이름도 따라간다). */
+    private fun ensureChannel(context: Context, channelId: String, channelName: String) {
+        val channel = NotificationChannel(channelId, channelName, NotificationManager.IMPORTANCE_HIGH).apply {
+            if (channelId == CHANNEL_ID) description = CHANNEL_DESC
         }
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }

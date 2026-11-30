@@ -169,7 +169,8 @@ fun SettingsScreen(modifier: Modifier = Modifier, onNavigateToNumbers: () -> Uni
     // 로그인 결과 → 스낵바(원본 _login의 try/catch 스낵바). consume 후 Idle 복귀.
     LaunchedEffect(loginState) {
         val msg = when (loginState) {
-            LoginState.Success -> context.getString(R.string.snackbarLoginSuccess)
+            is LoginState.Success -> context.getString(R.string.snackbarLoginSuccess) +
+                if ((loginState as LoginState.Success).chargeWiped) "\n" + context.getString(R.string.chargeSnackAccountChanged) else ""
             LoginState.InvalidCredentials -> "❌ " + context.getString(R.string.errorInvalidCredentials)
             LoginState.Error -> "❌ " + context.getString(R.string.snackbarLoginFailed)
             else -> null
@@ -224,8 +225,12 @@ fun SettingsScreen(modifier: Modifier = Modifier, onNavigateToNumbers: () -> Uni
                     trailingContent = {
                         TextButton(onClick = {
                             if (isLoggedIn) {
-                                vm.logout()
-                                toast(R.string.snackbarLogoutSuccess)
+                                scope.launch {
+                                    val chargeWiped = vm.logout()
+                                    snackbar.showSnackbar(
+                                        context.getString(if (chargeWiped) R.string.chargeSnackLogout else R.string.snackbarLogoutSuccess),
+                                    )
+                                }
                             } else {
                                 showLogin = true
                             }

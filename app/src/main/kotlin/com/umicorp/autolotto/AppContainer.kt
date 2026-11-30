@@ -6,6 +6,14 @@ import android.os.Build
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.umicorp.autolotto.charge.AttemptState
+import com.umicorp.autolotto.charge.CHARGE_NOTICE_VERSION
+import com.umicorp.autolotto.charge.ChargeData
+import com.umicorp.autolotto.charge.ChargeNotice
+import com.umicorp.autolotto.charge.ChargeNotifier
+import com.umicorp.autolotto.charge.ChargeSite
+import com.umicorp.autolotto.charge.ChargeView
+import com.umicorp.autolotto.charge.clearChargeWebData
 import com.umicorp.autolotto.data.LEDGER_ZONE
 import com.umicorp.autolotto.data.Ledger
 import com.umicorp.autolotto.data.LedgerLock
@@ -119,6 +127,10 @@ class AppContainer(context: Context) {
     private val _loggedInUserId = MutableStateFlow<String?>(null)
     val loggedInUserId: StateFlow<String?> = _loggedInUserId.asStateFlow()
 
+    /** 예치금 자동 충전 상태(비밀번호 제외). 워커가 백그라운드에서 바꿀 수 있어 [refreshCharge]로 다시 읽는다. */
+    private val _charge = MutableStateFlow(ChargeView.EMPTY)
+    val charge: StateFlow<ChargeView> = _charge.asStateFlow()
+
     /** 마지막 구매 회차(멱등 가드) — 즉시 구매 CTA 모드(첫/추가) 분기의 단일 출처. */
     private val _lastPurchasedRound = MutableStateFlow(0)
     val lastPurchasedRound: StateFlow<Int> = _lastPurchasedRound.asStateFlow()
@@ -175,6 +187,8 @@ class AppContainer(context: Context) {
         _showPrizeAfterTax.value = showPrizeAfterTax
         _loggedInUserId.value = userId
         _lastPurchasedRound.value = lastRound
+        recoverStaleCharge()
+        _charge.value = store.readCharge().view()
         // 앱 실행마다 알람 재무장(자동구매 활성 시). 업데이트·강제종료·OEM 정리로 소실된 알람 복구 — 멱등.
         // 별도 runCatching: 알람 재무장 실패가 설정 하이드레이션 실패로 위장하지 않게.
         runCatching { scheduler.rescheduleAll() }
@@ -302,29 +316,51 @@ class AppContainer(context: Context) {
 
     // === 계정 ===
 
-    /** 수동 로그인(설정 화면). 실패 시 throw(INVALID_CREDENTIALS 등) — 호출자가 매핑. 잔액알림은 안 함(원본과 동일). */
-    suspend fun login(id: String, pw: String) {
+    /**
+     * 수동 로그인(설정 화면). 실패 시 throw(INVALID_CREDENTIALS 등) — 호출자가 매핑. 잔액알림은 안 함(원본과 동일).
+     * @return true = 다른 계정이라 이전 계정의 자동 충전 비밀번호·기록을 지웠고 안내(SN7)가 필요하다.
+     */
+    suspend fun login(id: String, pw: String): Boolean {
         loginMutex.withLock { auth.login(id, pw) }  // 락 해제 후 PurchaseLock — 중첩 금지(락 순서 규칙)
-        // 로컬 계정 전환 커밋은 구매 임계구역과 직렬화(PurchaseLock) — 워커 구매와 경합 방지.
-        // 회차 가드는 계정의 기록 — 다른 계정 로그인 시 무효화(같은 계정 재로그인은 보존).
-        PurchaseLock.mutex.withLock {
+        // 로컬 계정 전환 커밋은 구매 임계구역과 직렬화(PurchaseLock) — 워커 구매·충전과 경합 방지.
+        // 회차 가드·충전 데이터는 계정의 기록 — 다른 계정 로그인 시 무효화(같은 계정 재로그인은 보존).
+        val chargeWiped = PurchaseLock.mutex.withLock {
             store.saveCredentials(id, pw)
             val owner = store.getLastPurchaseOwner()
             if (owner != null && owner != id) {
                 store.setLastPurchasedRound(0)
                 _lastPurchasedRound.value = 0
             }
+            val charge = store.readCharge()
+            if (charge.owner != null && charge.owner != id) {
+                store.updateCharge { it.wipeAccount() }
+                charge
+            } else {
+                null
+            }
         }
+        if (chargeWiped != null) clearChargeWebData()
+        _charge.value = store.readCharge().view()
         _isLoggedIn.value = true
         _loggedInUserId.value = id
         _autoLoginFailed.value = false
         auth.getBalance()?.let { _balance.value = it }
+        return chargeWiped?.noticeOnWipe == true
     }
 
-    suspend fun logout() = withContext(Dispatchers.IO) {
+    /** @return true = 자동 충전이 켜져 있었거나 기록이 있어 지웠고 안내(SN6)가 필요하다. */
+    suspend fun logout(): Boolean = withContext(Dispatchers.IO) {
         // 진행 중 autoLogin과 직렬화 — 로그아웃 직후 백그라운드 재로그인으로 상태가 되살아나는 것 방지.
         loginMutex.withLock { auth.logout() }
-        store.deleteCredentials()
+        // 충전 비밀번호는 즉시 지운다(진행 중 충전은 다음 탭 전에 멈춘다). 나머지는 충전·구매가 끝난 뒤 지운다.
+        val charge = store.readCharge()
+        if (charge.pin != null) store.updateCharge { it.disable() }
+        PurchaseLock.mutex.withLock {
+            store.deleteCredentials()
+            store.updateCharge { it.wipeAccount() }
+        }
+        if (charge.everUsed) clearChargeWebData()
+        _charge.value = store.readCharge().view()
         // 자격증명 없는 자동구매는 매주 조용히 무동작(+다른 계정 재로그인 시 이전 설정으로 재개 위험)
         // → 로그아웃과 함께 해제·알람 취소. 비로그인 상태에선 스위치가 잠겨 사용자가 끌 수도 없다.
         if (_autoEnabled.value) setAutoEnabled(false)
@@ -332,6 +368,7 @@ class AppContainer(context: Context) {
         _balance.value = null
         _loggedInUserId.value = null
         _autoLoginFailed.value = false  // 자격증명 없음 = 실패 상태 아님(amber 해제)
+        charge.noticeOnWipe
     }
 
     /**
@@ -504,10 +541,16 @@ class AppContainer(context: Context) {
 
     // === 데이터 초기화 (원본 설정 화면 `_showResetDialog`) ===
     suspend fun resetAll() = withContext(Dispatchers.IO) {
-        prizeTaxMutex.withLock {
-            store.clearAll()
-            _showPrizeAfterTax.value = false
+        val chargeUsed = store.readCharge().everUsed
+        // 충전 도중 표식이 지워지지 않게 구매·충전 임계구역 밖에서만 지운다.
+        PurchaseLock.mutex.withLock {
+            prizeTaxMutex.withLock {
+                store.clearAll()
+                _showPrizeAfterTax.value = false
+            }
         }
+        if (chargeUsed) clearChargeWebData()
+        _charge.value = ChargeView.EMPTY
         LedgerLock.mutex.withLock { ledgerStore.clearAll() }
         loginMutex.withLock { auth.logout() }
         scheduler.cancelAll()  // 삭제된 설정을 참조하는 알람 제거 (원본 대비 의도된 보강)
@@ -523,6 +566,87 @@ class AppContainer(context: Context) {
         _loggedInUserId.value = null
         _supportDot.value = false  // clearAll이 기기 키·"확인 필요"도 지운다
     }
+
+    // === 예치금 자동 충전 (SPEC 2026-11-30, 실험) ===
+
+    /** 화면 진입·포그라운드 복귀 때 워커가 바꾼 충전 상태를 다시 읽는다. */
+    suspend fun refreshCharge() = withContext(Dispatchers.IO) {
+        runCatching { _charge.value = store.readCharge().view() }
+    }
+
+    /**
+     * 앞선 충전이 결과를 쓰기 전에 프로세스가 끝났으면 미확인·정지로 바꾸고 알린다. 충전은 PurchaseLock 안에서만
+     * 돌므로, 락을 바로 얻으면 진행 중인 충전이 없다는 뜻이다(워커도 락 안에서 같은 복구를 한다).
+     */
+    private fun recoverStaleCharge() {
+        if (!PurchaseLock.mutex.tryLock()) return
+        try {
+            if (store.readCharge().attempt?.state != AttemptState.IN_PROGRESS) return
+            val recovered = store.updateCharge { it.recoverStaleAttempt() }
+            val record = recovered.records.firstOrNull { it.id == recovered.attempt?.recordId } ?: return
+            ChargeNotifier.show(appContext, store.getLanguage(), ChargeNotice.Unconfirmed(record.round, record))
+        } catch (_: Exception) {
+            // 저장소 일시 오류 — 다음 실행(워커·앱 시작)이 다시 복구한다.
+        } finally {
+            PurchaseLock.mutex.unlock()
+        }
+    }
+
+    sealed interface ChargeLink {
+        data class Linked(val maintenance: Boolean) : ChargeLink
+        data object NotLinked : ChargeLink
+        data object Failed : ChargeLink
+    }
+
+    /** 켜기 시트 단계 0: 케이뱅크 간편충전 연결 확인(읽기만, 돈 안 움직임). */
+    suspend fun checkChargeLink(): ChargeLink = withContext(Dispatchers.IO) {
+        try {
+            val info = ChargeSite(session).easyChargeInfo()
+            when {
+                !info.linked -> ChargeLink.NotLinked
+                else -> ChargeLink.Linked(maintenance = info.maintenance || !info.usable)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            ChargeLink.Failed
+        }
+    }
+
+    /** 켜기 흐름의 마지막 단계: 비밀번호·금액·동의 일시·고지 판을 한꺼번에 저장한다(AC1, DESIGN 결정 3). */
+    suspend fun enableCharge(pin: String, amount: Int) = withContext(Dispatchers.IO) {
+        val owner = requireNotNull(_loggedInUserId.value ?: store.getCredentials().userId) { "로그인이 필요합니다." }
+        updateCharge { it.enable(pin, amount, CHARGE_NOTICE_VERSION, nowIso(), owner) }
+    }
+
+    /** 끄기: 확인 없이 바로 비밀번호를 지운다. 기록은 남는다(F6·F11). */
+    suspend fun disableCharge() = withContext(Dispatchers.IO) { updateCharge { it.disable() } }
+
+    suspend fun changeChargePin(pin: String) = withContext(Dispatchers.IO) { updateCharge { it.changePin(pin) } }
+
+    suspend fun setChargeAmount(amount: Int) = withContext(Dispatchers.IO) { updateCharge { it.changeAmount(amount) } }
+
+    /** 정지에서 다시 켜기. [reconsent]는 고지 판이 바뀐 뒤 바뀐 고지를 본 경우. */
+    suspend fun resumeCharge(newPin: String?, reconsent: Boolean) = withContext(Dispatchers.IO) {
+        updateCharge { d -> d.resume(newPin).let { if (reconsent) it.reconsent(CHARGE_NOTICE_VERSION, nowIso()) else it } }
+    }
+
+    suspend fun reconsentCharge() = withContext(Dispatchers.IO) {
+        updateCharge { it.reconsent(CHARGE_NOTICE_VERSION, nowIso()) }
+    }
+
+    /** @return false = 정지 중이거나 충전 진행 중이라 지우지 않았다. */
+    suspend fun clearChargeHistory(): Boolean = withContext(Dispatchers.IO) {
+        var cleared = false
+        updateCharge { d -> d.clearHistory()?.also { cleared = true } ?: d }
+        cleared
+    }
+
+    private fun updateCharge(change: (ChargeData) -> ChargeData) {
+        _charge.value = store.updateCharge(change).view()
+    }
+
+    private fun nowIso(): String = OffsetDateTime.now(ZoneId.of("Asia/Seoul")).toString()
 
     /** 화면별 ViewModel 팩토리(컴포지션 루트가 컨테이너 주입). */
     val viewModelFactory: ViewModelProvider.Factory = viewModelFactory {

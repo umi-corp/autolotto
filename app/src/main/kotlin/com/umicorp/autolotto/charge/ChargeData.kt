@@ -1,0 +1,192 @@
+package com.umicorp.autolotto.charge
+
+import java.time.LocalDate
+
+/** 위험 고지 판. 고지 문구(C0~C10)를 바꾸면 올린다 — 올린 판으로 업데이트되면 다음 충전 전에 다시 동의받는다. */
+const val CHARGE_NOTICE_VERSION = 1
+const val CHARGE_NOTICE_MONTH = "2026-12"
+
+/** 고를 수 있는 충전 금액(F2). 100,000·150,000원은 오작동 1회의 출금 상한을 줄이려고 뺀다. */
+val CHARGE_AMOUNTS = listOf(5_000, 10_000, 20_000, 30_000, 50_000)
+const val DEFAULT_CHARGE_AMOUNT = 5_000
+
+private const val MAX_RECORDS = 50
+
+enum class ChargeResult { SUCCESS, NOT_CHARGED, FAILED, UNCONFIRMED, IN_PROGRESS }
+
+/** 기록·알림의 이유. 이름이 문구 파일의 키(R01~R23)와 같다. R24는 종료 복구용 추가 문구. */
+enum class ChargeReason {
+    R02, R03, R04, R05, R06, R07, R08, R09, R10, R11, R12, R13, R14, R15, R16, R17,
+    R18, R19, R20, R21, R22, R23, R24,
+}
+
+/** 회차·하루 시도 몫과 종료 복구 표식. 표시용 기록과 따로 둬서 기록을 지워도 몫이 남는다. */
+enum class AttemptState { IN_PROGRESS, SUCCESS, STOPPED }
+
+data class Attempt(val round: Int, val date: LocalDate, val state: AttemptState, val recordId: Long)
+
+data class ChargeRecord(
+    val id: Long,
+    val at: Long,
+    val round: Int,
+    val amount: Int,
+    val result: ChargeResult,
+    val reason: ChargeReason?,
+    val before: Int?,
+    val after: Int?,
+    val siteMessage: String? = null,
+    val siteCode: String? = null,
+)
+
+/**
+ * 자동 충전 저장 상태 전체. 모든 변경은 이 순수 함수들로 새 값을 만들고 [com.umicorp.autolotto.data.SecureStore.updateCharge]
+ * 가 한 번의 commit으로 쓴다(여러 키가 함께 바뀌거나 함께 안 바뀐다).
+ */
+data class ChargeData(
+    val pin: String?,
+    val enabled: Boolean,
+    val amount: Int,
+    val consentVersion: Int,
+    val consentAt: String?,
+    val paused: Boolean,
+    val owner: String?,
+    val records: List<ChargeRecord>,
+    val attempt: Attempt?,
+) {
+    /** 로그아웃·계정 변경 안내(SN6·SN7)를 보일지: 켜져 있었거나 기록이 있었을 때만. */
+    val noticeOnWipe: Boolean get() = enabled || records.isNotEmpty()
+
+    /** 데이터 초기화 안내(SN8)를 덧붙일지: 기능을 켠 적이 있을 때만. */
+    val everUsed: Boolean get() = noticeOnWipe || owner != null || pin != null
+
+    fun enable(pin: String, amount: Int, consentVersion: Int, consentAt: String, owner: String) = copy(
+        pin = pin, enabled = true, amount = amount, consentVersion = consentVersion, consentAt = consentAt,
+        paused = false, owner = owner,
+    )
+
+    fun disable() = copy(pin = null, enabled = false, paused = false)
+
+    /** 로그아웃·계정 변경. 시도 몫은 남겨 같은 회차 두 번 충전을 막고, 진행 중 표식은 새 계정에 넘기지 않는다. */
+    fun wipeAccount() = EMPTY.copy(attempt = attempt?.let { if (it.state == AttemptState.IN_PROGRESS) it.copy(state = AttemptState.STOPPED) else it })
+
+    fun changePin(pin: String) = copy(pin = pin)
+
+    fun changeAmount(amount: Int) = copy(amount = amount)
+
+    fun resume(newPin: String?) = copy(paused = false, pin = newPin ?: pin)
+
+    fun reconsent(version: Int, at: String) = copy(consentVersion = version, consentAt = at)
+
+    fun needsReconsent(currentVersion: Int) = enabled && consentVersion < currentVersion
+
+    fun attemptedInRound(round: Int) = attempt?.round == round
+
+    fun attemptedOn(date: LocalDate) = attempt?.date == date
+
+    /** 첫 숫자를 누르기 전 표식(W1). 이 commit 뒤로는 이번 회차·오늘의 몫을 쓴 것이다. */
+    fun beginAttempt(id: Long, at: Long, round: Int, date: LocalDate, before: Int) = copy(
+        records = prepend(ChargeRecord(id, at, round, amount, ChargeResult.IN_PROGRESS, null, before, null)),
+        attempt = Attempt(round, date, AttemptState.IN_PROGRESS, id),
+    )
+
+    /** 진행 중 시도의 결과(W2). 실패·미확인은 사람이 확인할 때까지 정지한다. */
+    fun finishAttempt(
+        result: ChargeResult,
+        reason: ChargeReason?,
+        after: Int?,
+        siteMessage: String? = null,
+        siteCode: String? = null,
+    ): ChargeData {
+        val current = attempt ?: return this
+        val stop = result == ChargeResult.FAILED || result == ChargeResult.UNCONFIRMED
+        return copy(
+            records = records.map {
+                if (it.id == current.recordId) {
+                    it.copy(result = result, reason = reason, after = after, siteMessage = siteMessage, siteCode = siteCode)
+                } else {
+                    it
+                }
+            },
+            attempt = current.copy(state = if (result == ChargeResult.SUCCESS) AttemptState.SUCCESS else AttemptState.STOPPED),
+            paused = paused || stop,
+        )
+    }
+
+    /** 제출 전에 사용자가 끈 경우. 돈이 움직이지 않아 진행 중 기록을 지우고 몫은 쓴 것으로 둔다. */
+    fun cancelAttempt(): ChargeData {
+        val current = attempt ?: return this
+        return copy(records = records.filterNot { it.id == current.recordId }, attempt = current.copy(state = AttemptState.STOPPED))
+    }
+
+    /** 앞선 실행이 결과를 쓰기 전에 끝난 흔적. 제출했는지 알 수 없어 미확인·정지로 둔다. */
+    fun recoverStaleAttempt(): ChargeData {
+        val current = attempt?.takeIf { it.state == AttemptState.IN_PROGRESS } ?: return this
+        val known = records.any { it.id == current.recordId }
+        val base = if (known) {
+            this
+        } else {
+            copy(records = prepend(ChargeRecord(current.recordId, current.recordId, current.round, amount, ChargeResult.IN_PROGRESS, null, null, null)))
+        }
+        return base.finishAttempt(ChargeResult.UNCONFIRMED, ChargeReason.R24, after = null)
+    }
+
+    /** 같은 회차·같은 이유가 이미 맨 위 기록이면 그대로 둔다(재실행 때 한 줄). */
+    fun recordNotCharged(id: Long, at: Long, round: Int, before: Int?, reason: ChargeReason, siteMessage: String? = null): ChargeData {
+        val top = records.firstOrNull()
+        if (top != null && top.round == round && top.reason == reason && top.result == ChargeResult.NOT_CHARGED) return this
+        return copy(records = prepend(ChargeRecord(id, at, round, amount, ChargeResult.NOT_CHARGED, reason, before, null, siteMessage)))
+    }
+
+    /** 정지 중이거나 진행 중이면 null(지울 수 없음). 정지는 기록을 보고 확인하라는 상태라 그 근거를 남긴다. */
+    fun clearHistory(): ChargeData? =
+        if (paused || attempt?.state == AttemptState.IN_PROGRESS) null else copy(records = emptyList())
+
+    private fun prepend(record: ChargeRecord) = (listOf(record) + records).take(MAX_RECORDS)
+
+    /** 화면용 값(비밀번호 제외). */
+    fun view() = ChargeView(
+        enabled = enabled,
+        amount = amount,
+        paused = paused,
+        needsReconsent = needsReconsent(CHARGE_NOTICE_VERSION),
+        records = records,
+        everUsed = everUsed,
+        inProgress = attempt?.state == AttemptState.IN_PROGRESS,
+    )
+
+    companion object {
+        val EMPTY = ChargeData(
+            pin = null, enabled = false, amount = DEFAULT_CHARGE_AMOUNT, consentVersion = 0, consentAt = null,
+            paused = false, owner = null, records = emptyList(), attempt = null,
+        )
+    }
+}
+
+/** 설정 화면이 보는 충전 상태. 비밀번호는 담지 않는다. */
+data class ChargeView(
+    val enabled: Boolean,
+    val amount: Int,
+    val paused: Boolean,
+    val needsReconsent: Boolean,
+    val records: List<ChargeRecord>,
+    val everUsed: Boolean,
+    val inProgress: Boolean,
+) {
+    val canClearHistory: Boolean get() = !paused && !inProgress
+
+    companion object {
+        val EMPTY = ChargeData.EMPTY.view()
+    }
+}
+
+/** 설정 행 상태 6가지(DESIGN 결정 2). 정지와 재동의가 겹치면 정지가 먼저다. */
+enum class ChargeRowState { LOGGED_OUT, OFF, ON, ON_AUTO_OFF, PAUSED, RECONSENT }
+
+fun chargeRowState(loggedIn: Boolean, view: ChargeView, autoPurchaseEnabled: Boolean): ChargeRowState = when {
+    !loggedIn -> ChargeRowState.LOGGED_OUT
+    !view.enabled -> ChargeRowState.OFF
+    view.paused -> ChargeRowState.PAUSED
+    view.needsReconsent -> ChargeRowState.RECONSENT
+    !autoPurchaseEnabled -> ChargeRowState.ON_AUTO_OFF
+    else -> ChargeRowState.ON
+}
