@@ -30,3 +30,20 @@ fun buildDigitMap(readings: List<String>): DigitMapResult {
 /** 동행복권 충전 가능 시간(00:10~23:55, KST) 안인가. */
 fun isChargeWindow(now: LocalTime): Boolean =
     !now.isBefore(LocalTime.of(0, 10)) && now.isBefore(LocalTime.of(23, 55))
+
+sealed interface ChargeVerdict {
+    data object Succeeded : ChargeVerdict
+    data class Failed(val reason: String) : ChargeVerdict
+    data object Pending : ChargeVerdict
+}
+
+/**
+ * 충전 1회 판정. 성공은 다시 읽은 잔액이 정확히 before + [POC_AMOUNT] 일 때뿐이다(사이트 알림은 보조 증거).
+ * 잔액이 다른 값으로 바뀌었거나 '완료'가 아닌 사이트 알림이 뜨면 실패, 둘 다 아니면 아직 모름.
+ */
+fun judgeCharge(before: Int, after: Int?, alert: String): ChargeVerdict = when {
+    after == before + POC_AMOUNT -> ChargeVerdict.Succeeded
+    after != null && after != before -> ChargeVerdict.Failed("잔액 불일치 Δ=${after - before}")
+    alert.isNotEmpty() && "완료" !in alert -> ChargeVerdict.Failed("사이트 알림: $alert")
+    else -> ChargeVerdict.Pending
+}

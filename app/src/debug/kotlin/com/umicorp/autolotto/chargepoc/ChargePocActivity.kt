@@ -294,13 +294,17 @@ class ChargePocActivity : Activity() {
         val pin = checkNotNull(loadCreds().pin) { "PIN 없음" }
         check(pin.length == 6 && pin.all { it in '0'..'9' }) { "PIN 형식 오류(6자리 숫자 아님)" }
 
+        val t0 = System.currentTimeMillis()
         driver.load(CHARGE_URL)
         val before = JSONObject(siteStatus())
-        log("before balance=${before.getInt("balance")} charges=${before.getInt("charges")}")
+        val beforeBalance = before.getInt("balance")
+        log("before balance=$beforeBalance charges=${before.getInt("charges")}")
 
         val ocr = KeypadOcr()
         val kp = openKeypad()
+        val tOcr = System.currentTimeMillis()
         val r = try { readKeypad(ocr, kp) } finally { ocr.close() }
+        val ocrMs = System.currentTimeMillis() - tOcr
         save("charge_keypad.png", KeypadOcr.annotate(r.screen, kp.keypad, kp.digitSlots, r.readings))
         val map = r.map
         if (map !is DigitMapResult.Ok) {
@@ -309,7 +313,6 @@ class ChargePocActivity : Activity() {
         }
 
         marker.writeText(java.time.ZonedDateTime.now(KST).toString())
-        val dialogsBefore = driver.dialogs.size
         for ((k, ch) in pin.withIndex()) {
             tapDigit(kp, map.slotOf.getValue(ch))
             delay(350)
@@ -323,23 +326,30 @@ class ChargePocActivity : Activity() {
                 }
             }
         }
-        // 6자리째에서 키패드가 doenterCharge() 로 ecAccountWithdraw.do 를 자동 호출한다.
-        val end = System.currentTimeMillis() + 20_000
-        while (System.currentTimeMillis() < end &&
-            !driver.currentUrl().contains("result=") && driver.dialogs.size == dialogsBefore) delay(250)
-        val result = driver.currentUrl().substringAfter("result=", "").substringBefore('&')
-        val messages = driver.dialogs.drop(dialogsBefore)
-        log("charge result=${result.ifEmpty { "-" }} dialogs=$messages dots=${runCatching { dots() }.getOrDefault(-2)}")
-        if (result != "OK") error("충전 실패 또는 미확인 — 재시도 금지")
-
-        // 안내문: 최대 5분 소요.
-        repeat(20) {
-            val now = JSONObject(siteStatus())
-            log("after balance=${now.getInt("balance")} charges=${now.getInt("charges")} (Δ=${now.getInt("balance") - before.getInt("balance")})")
-            if (now.getInt("balance") - before.getInt("balance") >= POC_AMOUNT) return
-            delay(15_000)
+        // 6자리째에서 키패드가 doenterCharge() 로 ecAccountWithdraw.do 를 자동 호출한다. 결과는 잔액으로 판정한다.
+        val tSubmit = System.currentTimeMillis()
+        var verdict: ChargeVerdict = ChargeVerdict.Pending
+        var alert = ""
+        var after: JSONObject? = null
+        while (verdict == ChargeVerdict.Pending && System.currentTimeMillis() - tSubmit < 90_000) {
+            delay(1_000)
+            val popups = JSONObject(WebDriver.unquote(driver.eval(PageScripts.SITE_POPUPS, logResult = false)))
+            alert = popups.getString("alert")
+            val others = popups.getJSONArray("others")
+            if (others.length() > 0) { verdict = ChargeVerdict.Failed("알 수 없는 팝업: $others"); break }
+            if (System.currentTimeMillis() - tSubmit > 5_000 && dots() in 0..5 && alert.isEmpty()) {
+                verdict = ChargeVerdict.Failed("6자리째 미등록(점 ${dots()}개)"); break
+            }
+            after = runCatching { JSONObject(siteStatus()) }.getOrNull()
+            verdict = judgeCharge(beforeBalance, after?.getInt("balance"), alert)
         }
-        log("5분 내 잔액 증가 미확인")
+        val totalMs = System.currentTimeMillis() - t0
+        log("RESULT verdict=$verdict before=$beforeBalance/${before.getInt("charges")} after=${after?.optInt("balance")}/${after?.optInt("charges")} alert='$alert' ocrMs=$ocrMs totalMs=$totalMs")
+        when (val v = verdict) {
+            ChargeVerdict.Succeeded -> driver.eval(PageScripts.CLOSE_ALERT, logResult = false)
+            is ChargeVerdict.Failed -> error("충전 실패: ${v.reason} — 재시도 금지")
+            ChargeVerdict.Pending -> error("90초 내 판정 불가(미확인) — 재시도 금지")
+        }
     }
 
     private fun log(msg: String) = Log.i(TAG, msg)

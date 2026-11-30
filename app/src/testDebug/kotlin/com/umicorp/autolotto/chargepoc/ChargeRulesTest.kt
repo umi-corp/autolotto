@@ -29,4 +29,13 @@ class ChargeRulesTest {
         assertTrue(isChargeWindow(LocalTime.of(23, 54)))
         assertFalse(isChargeWindow(LocalTime.of(23, 55)))
     }
+
+    @Test fun `charge succeeds only on exact balance increase`() {
+        assertEquals(ChargeVerdict.Succeeded, judgeCharge(10_000, 15_000, "예치금 충전이 완료되었습니다."))
+        assertEquals(ChargeVerdict.Succeeded, judgeCharge(10_000, 15_000, ""))
+        assertEquals(ChargeVerdict.Pending, judgeCharge(10_000, 10_000, "예치금 충전이 완료되었습니다."))
+        assertEquals(ChargeVerdict.Pending, judgeCharge(10_000, null, ""))
+        assertTrue(judgeCharge(10_000, 20_000, "") is ChargeVerdict.Failed)
+        assertTrue(judgeCharge(10_000, 10_000, "비밀번호가 일치하지 않습니다.") is ChargeVerdict.Failed)
+    }
 }

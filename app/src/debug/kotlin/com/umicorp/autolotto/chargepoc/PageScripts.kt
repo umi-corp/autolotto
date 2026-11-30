@@ -46,6 +46,17 @@ object PageScripts {
     /** 마스킹 칸에 찍힌 점 개수. 팝업이 없으면 -1. */
     const val DOTS = """(function(){var p=document.querySelector('$POPUP'); return p? p.querySelectorAll('.keybox.on').length : -1;})()"""
 
+    /** 보이는 사이트 알림 레이어(.msgPop) 문구와, 키패드 팝업·알림 외에 보이는 다른 팝업 목록. */
+    const val SITE_POPUPS = """
+        (function(){var vis=function(e){return e.offsetParent!==null};
+          var a=[...document.querySelectorAll('.msgPop')].filter(vis).map(function(e){return e.innerText.replace(/\s+/g,' ').replace(/^알림\s*/,'').replace(/\s*확인$/,'').trim()});
+          var o=[...document.querySelectorAll('.popup-wrap, .pop-up-wrapper')].filter(vis)
+            .filter(function(e){return !e.classList.contains('msgPop') && e.id!=='withdrawPwdP' && !e.closest('#withdrawPwdP') && !e.closest('.msgPop')})
+            .map(function(e){return (e.id||e.className)+':'+e.innerText.replace(/\s+/g,' ').slice(0,60)});
+          return JSON.stringify({alert:a.join(' / '), others:o});})()
+    """
+    const val CLOSE_ALERT = """(function(){var b=document.querySelector('#btnAlertPop'); if(b&&b.offsetParent) b.click(); return !!b;})()"""
+
     const val CLOSE_POPUP = """(function(){var b=document.querySelector('$POPUP .btn-pop-close'); if(b) b.click(); return !!b;})()"""
     const val POPUP_GONE = """!document.querySelector('$POPUP')"""
 
