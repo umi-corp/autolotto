@@ -85,8 +85,8 @@ class ChargeEngine(
             if (popups.others > 0 || popups.delay) return close(page, EngineOutcome.NotCharged(ChargeReason.R17))
             if (page.eval(PageScripts.KEYPAD_READY) == "true") {
                 delay(400) // 팝업 등장 애니메이션
-                // 실제 제출 금액은 팝업이 sessionStorage 에서 읽는다 — 화면 select 값이 아니라 이 값을 확인한다.
-                if (page.evalString(PageScripts.SESSION_AMOUNT) != amount.toString()) {
+                // 화면 select 값이 아니라 팝업이 실제로 제출할 금액을 확인한다.
+                if (page.evalString(PageScripts.POPUP_AMOUNT) != amount.toString()) {
                     return close(page, EngineOutcome.NotCharged(ChargeReason.R17))
                 }
                 return null

@@ -27,8 +27,11 @@ internal object PageScripts {
           if(!b) return 'no-button'; b.click(); return 'clicked';})()
     """
 
-    /** 키패드 팝업이 실제로 제출할 금액(`withdrawPop` 이 sessionStorage 에서 읽는 값). */
-    const val SESSION_AMOUNT = """(function(){try{var p=JSON.parse(sessionStorage.getItem('withdrawPwdP')); return p? String(p.sEcAmt) : '';}catch(e){return '';}})()"""
+    /**
+     * 키패드 팝업이 실제로 제출할 금액. `fn_withdrawPwd` 가 보내는 `withdrawPwdP.requestParams.sEcAmt` 를 읽는다
+     * (sessionStorage 원본은 팝업을 띄운 뒤 사이트가 비운다 — 2026-11-30 Y700 실측).
+     */
+    const val POPUP_AMOUNT = """(function(){try{return String(withdrawPwdP.requestParams.sEcAmt);}catch(e){return '';}})()"""
 
     /** 키패드 준비 완료 = 팝업 표시 + 스프라이트 그림 로드 + 칸 12개 배치. */
     const val KEYPAD_READY = """(function(){var k=document.querySelector('$KEYPAD'); if(!k||!k.offsetParent) return false;
