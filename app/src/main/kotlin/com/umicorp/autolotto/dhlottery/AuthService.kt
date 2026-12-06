@@ -3,6 +3,7 @@ package com.umicorp.autolotto.dhlottery
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.io.IOException
 import java.net.URLEncoder
 
 class DhlotteryException(message: String) : Exception(message)
@@ -85,6 +86,18 @@ class AuthService(private val session: DhlotterySession) {
         }
     }
 
+    /** 서버 응답으로 세션을 재확인한다. 통신 실패 시 false를 반환하고 로그인 상태를 유지한다. */
+    suspend fun revalidate(): Boolean = withContext(Dispatchers.IO) {
+        if (!isLoggedIn) return@withContext false
+        val valid = try {
+            verifyLogin()
+        } catch (_: IOException) {
+            return@withContext false
+        }
+        if (!valid) isLoggedIn = false
+        valid
+    }
+
     /** mypage 200 여부로 검증. 리다이렉트 추적 안 함(302 ≠ 성공). IO 예외·5xx는 전파(일시 장애). */
     private fun verifyLogin(): Boolean =
         session.get(
@@ -93,7 +106,7 @@ class AuthService(private val session: DhlotterySession) {
             follow = false,
         ).use { resp ->
             // 5xx = 서버 장애(추첨 직후 피크 등) — 자격증명 거절로 오판하면 재시도가 봉쇄된다.
-            if (resp.code >= 500) throw java.io.IOException("verify_http_${resp.code}")
+            if (resp.code >= 500) throw IOException("verify_http_${resp.code}")
             resp.code == 200
         }
 
