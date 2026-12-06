@@ -162,6 +162,35 @@ class AuthServiceSequenceTest {
         assertFalse(auth.isLoggedIn) // 첫 로그인 — 복원할 이전 세션 없음
     }
 
+    @Test
+    fun `revalidate demotes on server-confirmed expiry`() = runBlocking {
+        val auth = authFor(successDispatcher())
+        auth.login("u", "p")
+
+        server.dispatcher = revalidateDispatcher(
+            MockResponse().setResponseCode(302).addHeader("Location", ApiConstants.MAIN),
+        )
+
+        assertFalse(auth.revalidate())
+        assertFalse(auth.isLoggedIn)
+    }
+
+    @Test
+    fun `revalidate on server error returns false without demoting`() = runBlocking {
+        val auth = authFor(successDispatcher())
+        auth.login("u", "p")
+
+        server.dispatcher = revalidateDispatcher(MockResponse().setResponseCode(503))
+
+        assertFalse(auth.revalidate())
+        assertTrue(auth.isLoggedIn)
+    }
+
+    private fun revalidateDispatcher(balanceResponse: MockResponse) = object : Dispatcher() {
+        override fun dispatch(request: RecordedRequest): MockResponse =
+            if (request.path == ApiConstants.BALANCE) balanceResponse else ok("")
+    }
+
     private fun decrypt(hex: String): String {
         val bytes = ByteArray(hex.length / 2) { hex.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
         val cipher = Cipher.getInstance("RSA/ECB/PKCS1Padding")

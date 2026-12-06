@@ -73,15 +73,18 @@ import java.util.Locale
  * 백그라운드 알람 콜백은 위젯/플로우 접근 없이 SecureStore를 raw 키로 직접 읽으므로, 백그라운드가
  * 필요로 하는 값은 반드시 SecureStore에도 영속해야 한다. 그 양방향 쓰기를 이 클래스의 setter들이 일원화한다.
  */
-class AppContainer(context: Context) {
+class AppContainer internal constructor(
+    context: Context,
+    val store: SecureStore,
+    val session: DhlotterySession,
+) {
+    constructor(context: Context) : this(context, SecureStore(context), DhlotterySession())
 
     private val appContext: Context = context.applicationContext
 
     // === 공유 서비스 ===
-    val store = SecureStore(appContext)
-    val session = DhlotterySession()
     val auth = AuthService(session)
-    val scheduler = AlarmScheduler(appContext)
+    val scheduler by lazy { AlarmScheduler(appContext) }
     val resultService = ResultService()            // 로그인 불필요 — 자체 세션
     val historyService = HistoryService(session)   // 로그인된 공유 세션 차용
     val ledgerStore = LedgerStore(File(appContext.filesDir, "ledger"), "645")
@@ -272,37 +275,33 @@ class AppContainer(context: Context) {
     suspend fun autoLogin(): Boolean = withContext(Dispatchers.IO) {
         if (!loginMutex.tryLock()) return@withContext false   // 이미 로그인 진행 중
         try {
-            if (auth.isLoggedIn) {
+            if (auth.isLoggedIn && auth.revalidate()) {
                 // 로그인은 성공했는데 publish 코루틴이 취소된 분기(회전 등) — UI 상태만 동기화.
                 if (!_isLoggedIn.value) {
                     _isLoggedIn.value = true
                     runCatching { _loggedInUserId.value = store.getCredentials().userId }
                 }
                 _autoLoginFailed.value = false
+                refreshBalance()
                 return@withContext true
             }
-            val cred = try {
-                store.getCredentials()
-            } catch (e: Exception) {
-                _autoLoginFailed.value = true
-                autoLoginRetryable = true
-                return@withContext true
-            }
-            val id = cred.userId ?: return@withContext true   // 자격증명 없음 — 실패 아님
-            val pw = cred.password ?: return@withContext true
             try {
+                val (id, pw) = store.getCredentials()
+                if (id == null || pw == null) {
+                    _isLoggedIn.value = auth.isLoggedIn
+                    _autoLoginFailed.value = false
+                    autoLoginRetryable = false
+                    return@withContext true
+                }
                 auth.login(id, pw)
                 _isLoggedIn.value = true
                 _loggedInUserId.value = id
                 _autoLoginFailed.value = false
-                // 조회 실패(null)면 잔액을 갱신하지도, 부족 알림을 쏘지도 않는다 — 아래 refreshBalance와 동일 규칙.
-                auth.getBalance()?.let { b ->
-                    _balance.value = b
-                    BalanceAlert.checkAndNotify(appContext, b, _balanceAlertEnabled.value, _balanceAlertThreshold.value)
-                }
+                refreshBalance()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                _isLoggedIn.value = auth.isLoggedIn
                 _autoLoginFailed.value = true
                 autoLoginRetryable = (e as? DhlotteryException)?.message != "INVALID_CREDENTIALS"
             }
