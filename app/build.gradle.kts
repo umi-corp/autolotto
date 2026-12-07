@@ -37,6 +37,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            // 실기기에 깔린 본 앱과 나란히 설치하려고 패키지 이름을 나눈다.
+            applicationIdSuffix = ".chargepoc"
+        }
         release {
             if (keystorePropertiesFile.exists()) {
                 signingConfig = signingConfigs.getByName("release")
@@ -74,6 +78,8 @@ android {
 
     sourceSets["main"].java.srcDirs("src/main/kotlin")
     sourceSets["test"].java.srcDirs("src/test/kotlin")
+    sourceSets["debug"].java.srcDirs("src/debug/kotlin")
+    sourceSets["testDebug"].java.srcDirs("src/testDebug/kotlin")
 }
 
 dependencies {
@@ -109,6 +115,8 @@ dependencies {
     implementation("com.google.mlkit:text-recognition:16.0.1")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
+    // 충전 키패드 POC(디버그 소스셋 전용): 번들 모델 온디바이스 OCR
+    debugImplementation("com.google.mlkit:text-recognition:16.0.1")
 
     testImplementation("junit:junit:4.13.2")
     // JVM 단위테스트에서 org.json은 android.jar 스텁(RuntimeException "Stub!") → 실제 구현 주입
