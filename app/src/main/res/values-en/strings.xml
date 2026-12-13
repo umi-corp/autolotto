@@ -171,7 +171,6 @@
     <string name="updateAvailableTitle">New version %1$s</string>
     <string name="buttonUpdateNow">Update</string>
     <string name="buttonUpdateLater">Later</string>
-    <string name="updateDownloading">Downloading…</string>
 
     <!-- Instant purchase -->
     <string name="buttonInstantPurchase">⚡ Buy Now</string>
