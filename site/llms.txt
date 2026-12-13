@@ -10,7 +10,7 @@
 - Results: checked automatically every Saturday at 21:00, with rank and prize per game and a push notification. Low-deposit alert at 5,000 / 10,000 / 20,000 KRW (default 5,000).
 - History: last 3 months loaded automatically, up to 1 year on request. A totals card at the top of the History tab shows past spending, winnings and winnings vs. spent, adding up records available from DHLottery back to January 1 five years earlier, with a monthly view by year.
 - Security: account credentials are encrypted with Android Keystore and stored only on the device; they are used only to sign in to DHLottery and are not sent to any AutoLotto or third-party server.
-- Distribution: not on Google Play (Google Play's gambling policy does not allow lottery purchase apps). The APK is published on GitHub Releases (https://github.com/umi-corp/autolotto/releases/latest); the app updates itself after verifying the package name and signature.
+- Distribution: not on Google Play (Google Play's gambling policy does not allow lottery purchase apps). The APK is published on GitHub Releases (https://github.com/umi-corp/autolotto/releases/latest); the app announces new versions, and its Update button opens the new APK download in the browser.
 - Screen languages: Korean, English, Japanese (push notifications are Korean only). No iPhone app.
 - License: MIT. Source: https://github.com/umi-corp/autolotto
 
