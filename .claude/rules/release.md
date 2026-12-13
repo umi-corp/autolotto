@@ -36,6 +36,8 @@
 - `aapt dump badging app-release.apk | head -1` → versionCode/versionName 일치
 - `apksigner verify --print-certs app-release.apk` → 인증서 SHA-256이
   `0da60b4d4f41a6fb779f2ae5866cdd6b1d5b61ed4f4daf9dd799e1f348ef4a55` 와 일치
+- `aapt dump permissions app-release.apk | grep REQUEST_INSTALL_PACKAGES` → 출력 없음
+  (이 권한이 있으면 Play 프로텍트가 "유해한 앱 차단됨"으로 막는다, 2026-12-13 실측)
 
 ## 5. GitHub 릴리스 생성
 
@@ -61,5 +63,5 @@ gh api -X POST "https://uploads.github.com/repos/umi-corp/autolotto/releases/{id
 
 - 실기기(폰) 설치는 사용자가 명시 요청할 때만 — 사용자는 인앱 업데이터 안내로 직접 업데이트한다
 - 에뮬레이터로 검증했다면 종료한다(배터리)
-- 업데이터 `download()`/`install()` 코드를 건드린 릴리스는 배포 후 에뮬레이터에서
+- 인앱 업데이터(`AppUpdater`·`UpdateDialog`)를 건드린 릴리스는 배포 후 에뮬레이터에서
   구버전(릴리스 서명, versionName만 임시 하향) → 신버전 업데이트 경로를 E2E로 1회 검증한다

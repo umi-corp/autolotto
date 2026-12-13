@@ -35,7 +35,6 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -78,13 +77,13 @@ import kotlinx.coroutines.delay
 import com.umicorp.autolotto.R
 import com.umicorp.autolotto.appContainer
 import com.umicorp.autolotto.scheduler.Notifications
-import com.umicorp.autolotto.update.AppUpdater
 import com.umicorp.autolotto.update.UpdateInfo
 import com.umicorp.autolotto.ui.screen.HistoryScreen
 import com.umicorp.autolotto.ui.screen.PrizeByRankSheet
 import com.umicorp.autolotto.ui.screen.HomeScreen
 import com.umicorp.autolotto.ui.screen.NumberScreen
 import com.umicorp.autolotto.ui.screen.SettingsScreen
+import com.umicorp.autolotto.ui.screen.openUrl
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -221,62 +220,35 @@ fun AppShell(pendingTab: MutableStateFlow<String?>? = null) {
     updateInfo?.let { UpdateDialog(it) }
 }
 
-/**
- * 새 버전 안내 다이얼로그(사이드로드). "업데이트" → 설치권한 확인 → APK 다운로드 → 시스템 인스톨러.
- * 다운로드 중엔 진행바 표시 + 버튼 잠금.
- */
+/** 새 버전 안내 다이얼로그(사이드로드). "업데이트" → 브라우저가 APK를 받아 설치를 넘긴다. */
 @Composable
 private fun UpdateDialog(info: UpdateInfo) {
     val context = LocalContext.current
     val container = context.appContainer
-    val progress by container.updateProgress.collectAsState()
-    val scope = rememberCoroutineScope()
-    val downloading = progress != null
 
     AlertDialog(
-        onDismissRequest = { if (!downloading) container.dismissUpdate() },
+        onDismissRequest = { container.dismissUpdate() },
         title = { Text(stringResource(R.string.updateAvailableTitle, info.versionName), fontWeight = FontWeight.Bold) },
         text = {
-            Column {
-                if (info.notes.isNotBlank()) {
-                    Text(
-                        markdownLite(info.notes),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (downloading) {
-                    Spacer(Modifier.height(16.dp))
-                    LinearProgressIndicator(
-                        progress = { progress ?: 0f },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(stringResource(R.string.updateDownloading), style = MaterialTheme.typography.labelMedium)
-                }
+            if (info.notes.isNotBlank()) {
+                Text(
+                    markdownLite(info.notes),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         },
         confirmButton = {
             TextButton(
-                enabled = !downloading,
                 onClick = {
-                    if (!AppUpdater.canInstall(context)) {
-                        // 최초 1회: "이 출처의 앱 설치" 허용 화면으로 유도(허용 후 다시 탭).
-                        context.startActivity(AppUpdater.installPermissionIntent(context))
-                    } else {
-                        scope.launch {
-                            val file = container.downloadUpdate(context)
-                            if (file != null) AppUpdater.install(context, file)
-                        }
-                    }
+                    openUrl(context, info.downloadUrl)
+                    container.dismissUpdate()
                 },
             ) { Text(stringResource(R.string.buttonUpdateNow), fontWeight = FontWeight.Bold) }
         },
         dismissButton = {
-            if (!downloading) {
-                TextButton(onClick = { container.dismissUpdate() }) {
-                    Text(stringResource(R.string.buttonUpdateLater))
-                }
+            TextButton(onClick = { container.dismissUpdate() }) {
+                Text(stringResource(R.string.buttonUpdateLater))
             }
         },
     )
