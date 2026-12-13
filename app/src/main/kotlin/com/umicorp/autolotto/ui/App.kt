@@ -3,10 +3,8 @@ package com.umicorp.autolotto.ui
 import android.Manifest
 import android.content.pm.PackageManager
 import android.content.ContextWrapper
-import android.content.Intent
 import android.content.res.Configuration
 import android.content.res.Resources
-import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -85,7 +83,7 @@ import com.umicorp.autolotto.ui.screen.PrizeByRankSheet
 import com.umicorp.autolotto.ui.screen.HomeScreen
 import com.umicorp.autolotto.ui.screen.NumberScreen
 import com.umicorp.autolotto.ui.screen.SettingsScreen
-import com.umicorp.autolotto.ui.util.launchActivitySafely
+import com.umicorp.autolotto.ui.screen.openUrl
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -243,7 +241,7 @@ private fun UpdateDialog(info: UpdateInfo) {
         confirmButton = {
             TextButton(
                 onClick = {
-                    context.launchActivitySafely(Intent(Intent.ACTION_VIEW, Uri.parse(info.downloadUrl)))
+                    openUrl(context, info.downloadUrl)
                     container.dismissUpdate()
                 },
             ) { Text(stringResource(R.string.buttonUpdateNow), fontWeight = FontWeight.Bold) }

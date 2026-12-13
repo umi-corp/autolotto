@@ -26,7 +26,7 @@ object AppUpdater {
     private const val RELEASES_API =
         "https://api.github.com/repos/umi-corp/autolotto/releases/latest"
 
-    private val client = OkHttpClient()  // GitHub CDN 302 리다이렉트 자동 추종(기본값)
+    private val client = OkHttpClient()
 
     /** latest 릴리스 조회 → 새 버전이면 [UpdateInfo], 아니면(또는 실패 시) null. 네트워크는 IO. */
     suspend fun check(currentVersionName: String): UpdateInfo? = withContext(Dispatchers.IO) {
