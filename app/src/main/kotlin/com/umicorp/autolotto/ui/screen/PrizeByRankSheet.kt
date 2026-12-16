@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -211,9 +212,11 @@ private fun PrizePage(
 }
 
 @Composable
-private fun PrizeRankRow(rank: Int, prize: RankPrize, games: List<Char>, afterTax: Boolean) {
+internal fun PrizeRankRow(rank: Int, prize: RankPrize, games: List<Char>, afterTax: Boolean) {
     val colors = MaterialTheme.colorScheme
     val rankLabel = localizedRank("rank$rank")
+    val rankStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold)
+    val rankColumnWidth = widestTextWidth((1..5).map { localizedRank("rank$it") }, rankStyle)
     val matchLabel = stringResource(when (rank) {
         1 -> R.string.prizeByRankMatch1
         2 -> R.string.prizeByRankMatch2
@@ -243,9 +246,8 @@ private fun PrizeRankRow(rank: Int, prize: RankPrize, games: List<Char>, afterTa
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         rankLabel,
-                        Modifier.alignByBaseline(),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.ExtraBold,
+                        Modifier.alignByBaseline().widthIn(min = rankColumnWidth),
+                        style = rankStyle,
                         softWrap = false,
                     )
                     Text(
