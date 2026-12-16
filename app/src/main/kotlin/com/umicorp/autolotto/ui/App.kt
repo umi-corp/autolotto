@@ -26,8 +26,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ConfirmationNumber
 import androidx.compose.material.icons.rounded.History
@@ -222,7 +224,7 @@ fun AppShell(pendingTab: MutableStateFlow<String?>? = null) {
 
 /** 새 버전 안내 다이얼로그(사이드로드). "업데이트" → 브라우저가 APK를 받아 설치를 넘긴다. */
 @Composable
-private fun UpdateDialog(info: UpdateInfo) {
+internal fun UpdateDialog(info: UpdateInfo) {
     val context = LocalContext.current
     val container = context.appContainer
 
@@ -231,11 +233,13 @@ private fun UpdateDialog(info: UpdateInfo) {
         title = { Text(stringResource(R.string.updateAvailableTitle, info.versionName), fontWeight = FontWeight.Bold) },
         text = {
             if (info.notes.isNotBlank()) {
-                Text(
-                    markdownLite(info.notes),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Box(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(
+                        markdownLite(info.notes),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         },
         confirmButton = {
