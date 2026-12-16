@@ -19,6 +19,7 @@ android {
 
     defaultConfig {
         applicationId = "com.umicorp.autolotto"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = 31          // Android 12 — dynamic color / M3 Expressive 풀 적용, 폴백 불필요
         targetSdk = 36
         versionCode = 2026  // Flutter판 최종 versionCode(2001)보다 높아야 기기에서 업그레이드 설치됨
@@ -109,6 +110,9 @@ dependencies {
     implementation("com.google.mlkit:text-recognition:16.0.1")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
+    androidTestImplementation(composeBom)
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
 
     testImplementation("junit:junit:4.13.2")
     // JVM 단위테스트에서 org.json은 android.jar 스텁(RuntimeException "Stub!") → 실제 구현 주입

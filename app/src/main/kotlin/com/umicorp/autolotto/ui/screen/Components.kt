@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
@@ -46,8 +47,11 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -64,6 +68,9 @@ import com.umicorp.autolotto.ui.theme.MotionSpecs
 import com.umicorp.autolotto.ui.theme.ctaGradient
 import com.umicorp.autolotto.ui.theme.heroGradient
 import com.umicorp.autolotto.ui.util.ballColor
+
+private val MATCH_HALO_INSET = 4.dp
+private const val MAX_NUMBER_TO_BALL_RATIO = 0.72f
 
 /**
  * 로또 번호 공 (홈·번호·내역 공유). Lucky Gloss "캔디" 룩: 방사형 하이라이트 + 소프트 그림자 + 림.
@@ -143,7 +150,7 @@ fun LottoBall(
             .drawBehind {
                 val w = this.size.width
                 // 할로 시엔 볼 전체를 링 안쪽 크기로 스케일 — 그라디언트 가장자리를 자르면 물빠져 보임.
-                val ballScale = if (matched) (w / 2 - 4.dp.toPx()) / (w / 2) else 1f
+                val ballScale = if (matched) (w / 2 - MATCH_HALO_INSET.toPx()) / (w / 2) else 1f
                 scale(ballScale) { drawCandyBall(base, rim) }
                 if (matched) {
                     // 갭(R-4..R-2, 그림자 가림용 불투명)·링(외곽 R 고정) — 갭을 살짝 넓혀 AA 이음새를 덮는다.
@@ -174,7 +181,11 @@ fun LottoBall(
     ) {
         // 숫자: 볼 비례 + 소형 볼 하한 11sp(미니 볼 가독성 피드백 2회 반영). lineHeight를 fontSize에
         // 맞추고 폰트 패딩을 없애야 상속 lineHeight(24sp) 탓에 글리프가 우하단으로 밀리는 치우침이 사라진다.
-        val fs = (size.value * 0.36f).coerceAtLeast(11f).sp
+        val numberArea = if (matched) size - MATCH_HALO_INSET * 2 else size
+        val maxFs = with(LocalDensity.current) {
+            (numberArea * MAX_NUMBER_TO_BALL_RATIO).coerceAtLeast(11.dp / fontScale).toSp()
+        }
+        val fs = (size.value * 0.36f).coerceAtLeast(11f).coerceAtMost(maxFs.value).sp
         Text(
             text = n.toString(),
             color = fg,
@@ -349,12 +360,21 @@ fun GlossyIconTile(
 /** StatusPill 톤: 확인 대기 / 낙첨 / 당첨 / 중립 / 오류 / 경고. */
 enum class PillTone { Pending, Lose, Win, Neutral, Error, Warning }
 
+/** [texts]를 [style]로 그렸을 때 가장 넓은 폭. */
+@Composable
+internal fun widestTextWidth(texts: List<String>, style: TextStyle): Dp {
+    val measurer = rememberTextMeasurer()
+    val widest = remember(measurer, texts, style) { texts.maxOfOrNull { measurer.measure(it, style).size.width } ?: 0 }
+    return with(LocalDensity.current) { widest.toDp() }
+}
+
 /** 상태 토널 필. [tone]에 따라 색을 고른다. 텍스트는 스킴 파생(Neutral 라이트 글자·Warning은 대비를 맞춘 고정색). */
 @Composable
 fun StatusPill(
     text: String,
     tone: PillTone,
     modifier: Modifier = Modifier,
+    minTextWidth: Dp = 0.dp,
 ) {
     val scheme = MaterialTheme.colorScheme
     val dark = isSystemInDarkTheme()
@@ -370,7 +390,9 @@ fun StatusPill(
         modifier = modifier
             .clip(CircleShape)
             .background(bg)
-            .padding(horizontal = 12.dp, vertical = 4.dp),
+            .padding(horizontal = 12.dp, vertical = 4.dp)
+            .widthIn(min = minTextWidth),
+        contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,

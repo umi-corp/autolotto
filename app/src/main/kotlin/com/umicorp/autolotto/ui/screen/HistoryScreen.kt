@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.umicorp.autolotto.R
@@ -263,7 +264,7 @@ private fun LoadMoreButton(loading: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun HistoryCard(item: Purchase, index: Int, onShowPrizes: (Int) -> Unit) {
+internal fun HistoryCard(item: Purchase, index: Int, onShowPrizes: (Int) -> Unit) {
     val winner = item.rank != null && item.rank != "nowin"
     val dateStr = "%04d-%02d-%02d".format(item.date.year, item.date.monthValue, item.date.dayOfMonth)
 
@@ -350,6 +351,10 @@ private fun HistoryCard(item: Purchase, index: Int, onShowPrizes: (Int) -> Unit)
         }
 
         // 본문: 게임 A~E — 글로시 볼 + 행별 상태
+        val rankTextWidth = widestTextWidth(
+            item.gameRanks.orEmpty().distinct().map { gameRankText(it) },
+            MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+        )
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item.numbers.forEachIndexed { i, nums ->
                 GameRow(
@@ -359,6 +364,7 @@ private fun HistoryCard(item: Purchase, index: Int, onShowPrizes: (Int) -> Unit)
                     bonusNumber = item.bonusNumber,
                     checked = item.checked,
                     gameRank = item.gameRanks?.getOrNull(i),
+                    rankTextWidth = rankTextWidth,
                 )
             }
         }
@@ -397,9 +403,9 @@ private fun GameRow(
     bonusNumber: Int?,
     checked: Boolean,
     gameRank: String?,
+    rankTextWidth: Dp,
 ) {
     val hasResult = checked && winningNumbers != null
-    val gameWinner = gameRank != null && gameRank != "nowin" && gameRank != "pending"
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -434,14 +440,21 @@ private fun GameRow(
         }
         if (gameRank != null) {
             StatusPill(
-                text = if (gameWinner) stringResource(R.string.rankWithEmoji, localizedRank(gameRank))
-                else localizedRank(gameRank),
-                tone = when {
-                    gameWinner -> PillTone.Win
-                    gameRank == "pending" -> PillTone.Pending
-                    else -> PillTone.Lose
-                },
+                text = gameRankText(gameRank),
+                tone = gameRankTone(gameRank),
+                minTextWidth = rankTextWidth,
             )
         }
     }
 }
+
+private fun gameRankTone(gameRank: String): PillTone = when (gameRank) {
+    "nowin" -> PillTone.Lose
+    "pending" -> PillTone.Pending
+    else -> PillTone.Win
+}
+
+@Composable
+private fun gameRankText(gameRank: String): String =
+    if (gameRankTone(gameRank) == PillTone.Win) stringResource(R.string.rankWithEmoji, localizedRank(gameRank))
+    else localizedRank(gameRank)
