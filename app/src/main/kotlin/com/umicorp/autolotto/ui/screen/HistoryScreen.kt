@@ -437,19 +437,20 @@ private fun GameRow(
         if (gameRank != null) {
             StatusPill(
                 text = gameRankText(gameRank),
-                tone = when (gameRank) {
-                    "nowin" -> PillTone.Lose
-                    "pending" -> PillTone.Pending
-                    else -> PillTone.Win
-                },
+                tone = gameRankTone(gameRank),
                 columnTexts = rankTexts,
             )
         }
     }
 }
 
-@Composable
-private fun gameRankText(gameRank: String): String = when (gameRank) {
-    "nowin", "pending" -> localizedRank(gameRank)
-    else -> stringResource(R.string.rankWithEmoji, localizedRank(gameRank))
+private fun gameRankTone(gameRank: String): PillTone = when (gameRank) {
+    "nowin" -> PillTone.Lose
+    "pending" -> PillTone.Pending
+    else -> PillTone.Win
 }
+
+@Composable
+private fun gameRankText(gameRank: String): String =
+    if (gameRankTone(gameRank) == PillTone.Win) stringResource(R.string.rankWithEmoji, localizedRank(gameRank))
+    else localizedRank(gameRank)

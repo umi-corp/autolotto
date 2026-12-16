@@ -69,6 +69,9 @@ import com.umicorp.autolotto.ui.theme.ctaGradient
 import com.umicorp.autolotto.ui.theme.heroGradient
 import com.umicorp.autolotto.ui.util.ballColor
 
+private val MATCH_HALO_INSET = 4.dp
+private const val MAX_NUMBER_TO_BALL_RATIO = 0.72f
+
 /**
  * 로또 번호 공 (홈·번호·내역 공유). Lucky Gloss "캔디" 룩: 방사형 하이라이트 + 소프트 그림자 + 림.
  * 공개 API는 기존 그대로 (n, size, selected, dimmed, bordered, onClick) + matched 추가.
@@ -147,7 +150,7 @@ fun LottoBall(
             .drawBehind {
                 val w = this.size.width
                 // 할로 시엔 볼 전체를 링 안쪽 크기로 스케일 — 그라디언트 가장자리를 자르면 물빠져 보임.
-                val ballScale = if (matched) (w / 2 - 4.dp.toPx()) / (w / 2) else 1f
+                val ballScale = if (matched) (w / 2 - MATCH_HALO_INSET.toPx()) / (w / 2) else 1f
                 scale(ballScale) { drawCandyBall(base, rim) }
                 if (matched) {
                     // 갭(R-4..R-2, 그림자 가림용 불투명)·링(외곽 R 고정) — 갭을 살짝 넓혀 AA 이음새를 덮는다.
@@ -178,7 +181,9 @@ fun LottoBall(
     ) {
         // 숫자: 볼 비례 + 소형 볼 하한 11sp(미니 볼 가독성 피드백 2회 반영). lineHeight를 fontSize에
         // 맞추고 폰트 패딩을 없애야 상속 lineHeight(24sp) 탓에 글리프가 우하단으로 밀리는 치우침이 사라진다.
-        val fs = (size.value * 0.36f).coerceAtLeast(11f).sp
+        val numberArea = if (matched) size - MATCH_HALO_INSET * 2 else size
+        val maxFs = with(LocalDensity.current) { (numberArea * MAX_NUMBER_TO_BALL_RATIO).coerceAtLeast(11.dp / fontScale).toSp() }
+        val fs = (size.value * 0.36f).coerceAtLeast(11f).coerceAtMost(maxFs.value).sp
         Text(
             text = n.toString(),
             color = fg,
