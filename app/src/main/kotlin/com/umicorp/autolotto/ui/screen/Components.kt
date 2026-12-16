@@ -182,7 +182,9 @@ fun LottoBall(
         // 숫자: 볼 비례 + 소형 볼 하한 11sp(미니 볼 가독성 피드백 2회 반영). lineHeight를 fontSize에
         // 맞추고 폰트 패딩을 없애야 상속 lineHeight(24sp) 탓에 글리프가 우하단으로 밀리는 치우침이 사라진다.
         val numberArea = if (matched) size - MATCH_HALO_INSET * 2 else size
-        val maxFs = with(LocalDensity.current) { (numberArea * MAX_NUMBER_TO_BALL_RATIO).coerceAtLeast(11.dp / fontScale).toSp() }
+        val maxFs = with(LocalDensity.current) {
+            (numberArea * MAX_NUMBER_TO_BALL_RATIO).coerceAtLeast(11.dp / fontScale).toSp()
+        }
         val fs = (size.value * 0.36f).coerceAtLeast(11f).coerceAtMost(maxFs.value).sp
         Text(
             text = n.toString(),
@@ -366,18 +368,14 @@ internal fun widestTextWidth(texts: List<String>, style: TextStyle): Dp {
     return with(LocalDensity.current) { widest.toDp() }
 }
 
-/**
- * 상태 토널 필. [tone]에 따라 색을 고른다. 텍스트는 스킴 파생(Neutral 라이트 글자·Warning은 대비를 맞춘 고정색).
- * [columnTexts]: 같은 열에 놓이는 필들의 글자. 넘기면 그중 가장 넓은 글자에 폭을 맞춘다.
- */
+/** 상태 토널 필. [tone]에 따라 색을 고른다. 텍스트는 스킴 파생(Neutral 라이트 글자·Warning은 대비를 맞춘 고정색). */
 @Composable
 fun StatusPill(
     text: String,
     tone: PillTone,
     modifier: Modifier = Modifier,
-    columnTexts: List<String> = emptyList(),
+    minTextWidth: Dp = 0.dp,
 ) {
-    val textStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
     val scheme = MaterialTheme.colorScheme
     val dark = isSystemInDarkTheme()
     val (bg, fg) = when (tone) {
@@ -393,10 +391,15 @@ fun StatusPill(
             .clip(CircleShape)
             .background(bg)
             .padding(horizontal = 12.dp, vertical = 4.dp)
-            .widthIn(min = widestTextWidth(columnTexts, textStyle)),
+            .widthIn(min = minTextWidth),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text = text, color = fg, style = textStyle)
+        Text(
+            text = text,
+            color = fg,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
     }
 }
 

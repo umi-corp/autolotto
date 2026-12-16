@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.umicorp.autolotto.R
@@ -350,7 +351,10 @@ internal fun HistoryCard(item: Purchase, index: Int, onShowPrizes: (Int) -> Unit
         }
 
         // 본문: 게임 A~E — 글로시 볼 + 행별 상태
-        val rankTexts = item.gameRanks.orEmpty().distinct().map { gameRankText(it) }
+        val rankTextWidth = widestTextWidth(
+            item.gameRanks.orEmpty().distinct().map { gameRankText(it) },
+            MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+        )
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item.numbers.forEachIndexed { i, nums ->
                 GameRow(
@@ -360,7 +364,7 @@ internal fun HistoryCard(item: Purchase, index: Int, onShowPrizes: (Int) -> Unit
                     bonusNumber = item.bonusNumber,
                     checked = item.checked,
                     gameRank = item.gameRanks?.getOrNull(i),
-                    rankTexts = rankTexts,
+                    rankTextWidth = rankTextWidth,
                 )
             }
         }
@@ -399,7 +403,7 @@ private fun GameRow(
     bonusNumber: Int?,
     checked: Boolean,
     gameRank: String?,
-    rankTexts: List<String>,
+    rankTextWidth: Dp,
 ) {
     val hasResult = checked && winningNumbers != null
     Row(
@@ -438,7 +442,7 @@ private fun GameRow(
             StatusPill(
                 text = gameRankText(gameRank),
                 tone = gameRankTone(gameRank),
-                columnTexts = rankTexts,
+                minTextWidth = rankTextWidth,
             )
         }
     }
