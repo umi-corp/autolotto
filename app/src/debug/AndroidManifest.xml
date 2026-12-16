@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- 디버그 빌드 전용 충전 키패드 POC. adb am start 로만 연다. -->
+        <activity
+            android:name=".chargepoc.ChargePocActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:screenOrientation="portrait"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+        <!-- P1 백그라운드 확인: adb broadcast 로 알람을 걸면 알람 → expedited 작업으로 키패드 판독·1자리 탭. -->
+        <receiver
+            android:name=".chargepoc.ChargeProbeReceiver"
+            android:exported="true" />
+    </application>
+</manifest>
