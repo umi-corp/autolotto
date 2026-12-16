@@ -263,7 +263,7 @@ private fun LoadMoreButton(loading: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun HistoryCard(item: Purchase, index: Int, onShowPrizes: (Int) -> Unit) {
+internal fun HistoryCard(item: Purchase, index: Int, onShowPrizes: (Int) -> Unit) {
     val winner = item.rank != null && item.rank != "nowin"
     val dateStr = "%04d-%02d-%02d".format(item.date.year, item.date.monthValue, item.date.dayOfMonth)
 
@@ -350,6 +350,7 @@ private fun HistoryCard(item: Purchase, index: Int, onShowPrizes: (Int) -> Unit)
         }
 
         // 본문: 게임 A~E — 글로시 볼 + 행별 상태
+        val rankTexts = item.gameRanks.orEmpty().distinct().map { gameRankText(it) }
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item.numbers.forEachIndexed { i, nums ->
                 GameRow(
@@ -359,6 +360,7 @@ private fun HistoryCard(item: Purchase, index: Int, onShowPrizes: (Int) -> Unit)
                     bonusNumber = item.bonusNumber,
                     checked = item.checked,
                     gameRank = item.gameRanks?.getOrNull(i),
+                    rankTexts = rankTexts,
                 )
             }
         }
@@ -397,9 +399,9 @@ private fun GameRow(
     bonusNumber: Int?,
     checked: Boolean,
     gameRank: String?,
+    rankTexts: List<String>,
 ) {
     val hasResult = checked && winningNumbers != null
-    val gameWinner = gameRank != null && gameRank != "nowin" && gameRank != "pending"
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -434,14 +436,20 @@ private fun GameRow(
         }
         if (gameRank != null) {
             StatusPill(
-                text = if (gameWinner) stringResource(R.string.rankWithEmoji, localizedRank(gameRank))
-                else localizedRank(gameRank),
-                tone = when {
-                    gameWinner -> PillTone.Win
-                    gameRank == "pending" -> PillTone.Pending
-                    else -> PillTone.Lose
+                text = gameRankText(gameRank),
+                tone = when (gameRank) {
+                    "nowin" -> PillTone.Lose
+                    "pending" -> PillTone.Pending
+                    else -> PillTone.Win
                 },
+                columnTexts = rankTexts,
             )
         }
     }
+}
+
+@Composable
+private fun gameRankText(gameRank: String): String = when (gameRank) {
+    "nowin", "pending" -> localizedRank(gameRank)
+    else -> stringResource(R.string.rankWithEmoji, localizedRank(gameRank))
 }

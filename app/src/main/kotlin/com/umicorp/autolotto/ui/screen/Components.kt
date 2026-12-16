@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
@@ -46,8 +47,11 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -349,13 +353,26 @@ fun GlossyIconTile(
 /** StatusPill 톤: 확인 대기 / 낙첨 / 당첨 / 중립 / 오류 / 경고. */
 enum class PillTone { Pending, Lose, Win, Neutral, Error, Warning }
 
-/** 상태 토널 필. [tone]에 따라 색을 고른다. 텍스트는 스킴 파생(Neutral 라이트 글자·Warning은 대비를 맞춘 고정색). */
+/** [texts]를 [style]로 그렸을 때 가장 넓은 폭. */
+@Composable
+internal fun widestTextWidth(texts: List<String>, style: TextStyle): Dp {
+    val measurer = rememberTextMeasurer()
+    val widest = remember(measurer, texts, style) { texts.maxOfOrNull { measurer.measure(it, style).size.width } ?: 0 }
+    return with(LocalDensity.current) { widest.toDp() }
+}
+
+/**
+ * 상태 토널 필. [tone]에 따라 색을 고른다. 텍스트는 스킴 파생(Neutral 라이트 글자·Warning은 대비를 맞춘 고정색).
+ * [columnTexts]: 같은 열에 놓이는 필들의 글자. 넘기면 그중 가장 넓은 글자에 폭을 맞춘다.
+ */
 @Composable
 fun StatusPill(
     text: String,
     tone: PillTone,
     modifier: Modifier = Modifier,
+    columnTexts: List<String> = emptyList(),
 ) {
+    val textStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
     val scheme = MaterialTheme.colorScheme
     val dark = isSystemInDarkTheme()
     val (bg, fg) = when (tone) {
@@ -370,14 +387,11 @@ fun StatusPill(
         modifier = modifier
             .clip(CircleShape)
             .background(bg)
-            .padding(horizontal = 12.dp, vertical = 4.dp),
+            .padding(horizontal = 12.dp, vertical = 4.dp)
+            .widthIn(min = widestTextWidth(columnTexts, textStyle)),
+        contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = text,
-            color = fg,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-        )
+        Text(text = text, color = fg, style = textStyle)
     }
 }
 
